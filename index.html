@@ -126,9 +126,9 @@
                     <i data-lucide="plus-circle" class="w-5 h-5"></i>
                     <h2 class="text-sm font-bold uppercase tracking-wider">Registrar Entrada o Salida de Caja</h2>
                 </div>
-                <div class="flex items-center gap-2 text-xs bg-emerald-700/80 px-3 py-1 rounded-lg">
-                    <input type="checkbox" id="auto-send-sheets" class="rounded text-emerald-500 focus:ring-0 cursor-pointer">
-                    <label for="auto-send-sheets" class="cursor-pointer select-none font-medium">Enviar a Google Sheets automáticamente al registrar</label>
+                <div class="flex items-center gap-1.5 text-xs bg-emerald-700/90 px-3 py-1.5 rounded-lg font-semibold">
+                    <i data-lucide="cloud-check" class="w-4 h-4 text-emerald-200"></i>
+                    <span>Guardado automático en Google Sheets activo</span>
                 </div>
             </div>
 
@@ -408,12 +408,25 @@
                             <span>Copiar Código</span>
                         </button>
 <pre id="apps-script-code" class="leading-relaxed text-emerald-300 pt-4 sm:pt-0">function doGet(e) {
-  // Permite que la PC y el teléfono lean los datos guardados en Google Sheets
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheets()[0];
+
+  // 1. Guardar registro vía GET (Evita bloqueos de redirección POST en móviles/GitHub Pages)
+  if (e && e.parameter && e.parameter.action === "save" && e.parameter.payload) {
+    try {
+      var data = JSON.parse(e.parameter.payload);
+      escribirEnHoja(sheet, data);
+      return ContentService.createTextOutput(JSON.stringify({ "status": "ok" }))
+        .setMimeType(ContentService.MimeType.JSON);
+    } catch (err) {
+      return ContentService.createTextOutput(JSON.stringify({ "status": "error", "message": err.toString() }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+  }
+
+  // 2. Leer datos actuales de la hoja para sincronizar PC y Teléfono
   if (e && e.parameter && e.parameter.action === "read") {
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheets()[0];
     var lastRow = sheet.getLastRow();
-    
     if (lastRow === 0) {
       return ContentService.createTextOutput(JSON.stringify({ status: "ok", empty: true }))
         .setMimeType(ContentService.MimeType.JSON);
@@ -471,56 +484,47 @@ function doPost(e) {
       return ContentService.createTextOutput("Aviso: Sin datos recibidos.")
         .setMimeType(ContentService.MimeType.TEXT);
     }
-
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sheet = ss.getSheets()[0];
     var data = JSON.parse(rawData);
-    
-    // Si se solicita reiniciar hoja para un nuevo día
-    if (data.action === "clear") {
-      sheet.clear();
-      sheet.appendRow(["FECHA", data.fecha, "BCV", data.bcv, "CAJA INICIAL $", Number(data.cajaInicialUsd || 0), "CAJA INICIAL BS", Number(data.cajaInicialBs || 0)]);
-      sheet.appendRow(["", "", "", "", "", "", "", ""]);
-      sheet.appendRow(["FACTURA", "EFECTIVO $", "ZELLE / BINANCE", "REF. ZELLE/BINANCE", "PUNTO", "PAGO MOVIL", "REF. PAGO MOVIL", "EFECTIVO BS"]);
-      SpreadsheetApp.flush();
-      return ContentService.createTextOutput(JSON.stringify({ "status": "ok" })).setMimeType(ContentService.MimeType.JSON);
-    }
-
-    if (sheet.getLastRow() === 0) {
-      sheet.appendRow(["FECHA", data.fecha, "BCV", data.bcv, "CAJA INICIAL $", Number(data.cajaInicialUsd || 0), "CAJA INICIAL BS", Number(data.cajaInicialBs || 0)]);
-      sheet.appendRow(["", "", "", "", "", "", "", ""]);
-      sheet.appendRow(["FACTURA", "EFECTIVO $", "ZELLE / BINANCE", "REF. ZELLE/BINANCE", "PUNTO", "PAGO MOVIL", "REF. PAGO MOVIL", "EFECTIVO BS"]);
-    } else {
-      sheet.getRange("B1").setValue(data.fecha);
-      sheet.getRange("D1").setValue(data.bcv);
-      sheet.getRange("E1").setValue("CAJA INICIAL $");
-      sheet.getRange("F1").setValue(Number(data.cajaInicialUsd || 0));
-      sheet.getRange("G1").setValue("CAJA INICIAL BS");
-      sheet.getRange("H1").setValue(Number(data.cajaInicialBs || 0));
-    }
-
-    var registros = data.registros || [];
-    for (var i = 0; i < registros.length; i++) {
-      var r = registros[i];
-      sheet.appendRow([
-        r.factura,
-        Number(r.efectivoUsd || 0),
-        Number(r.zelle || 0),
-        r.refZelle || "",
-        Number(r.punto || 0),
-        Number(r.pagoMovil || 0),
-        r.refPagoMovil || "",
-        Number(r.efectivoBs || 0)
-      ]);
-    }
-
-    SpreadsheetApp.flush();
+    escribirEnHoja(sheet, data);
     return ContentService.createTextOutput(JSON.stringify({ "status": "ok" }))
       .setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
     return ContentService.createTextOutput(JSON.stringify({ "status": "error", "message": err.toString() }))
       .setMimeType(ContentService.MimeType.JSON);
   }
+}
+
+function escribirEnHoja(sheet, data) {
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(["FECHA", data.fecha, "BCV", data.bcv, "CAJA INICIAL $", Number(data.cajaInicialUsd || 0), "CAJA INICIAL BS", Number(data.cajaInicialBs || 0)]);
+    sheet.appendRow(["", "", "", "", "", "", "", ""]);
+    sheet.appendRow(["FACTURA", "EFECTIVO $", "ZELLE / BINANCE", "REF. ZELLE/BINANCE", "PUNTO", "PAGO MOVIL", "REF. PAGO MOVIL", "EFECTIVO BS"]);
+  } else {
+    sheet.getRange("B1").setValue(data.fecha);
+    sheet.getRange("D1").setValue(data.bcv);
+    sheet.getRange("E1").setValue("CAJA INICIAL $");
+    sheet.getRange("F1").setValue(Number(data.cajaInicialUsd || 0));
+    sheet.getRange("G1").setValue("CAJA INICIAL BS");
+    sheet.getRange("H1").setValue(Number(data.cajaInicialBs || 0));
+  }
+
+  var registros = data.registros || [];
+  for (var i = 0; i < registros.length; i++) {
+    var r = registros[i];
+    sheet.appendRow([
+      r.factura,
+      Number(r.efectivoUsd || 0),
+      Number(r.zelle || 0),
+      r.refZelle || "",
+      Number(r.punto || 0),
+      Number(r.pagoMovil || 0),
+      r.refPagoMovil || "",
+      Number(r.efectivoBs || 0)
+    ]);
+  }
+  SpreadsheetApp.flush();
 }</pre>
                     </div>
 
@@ -573,7 +577,6 @@ function doPost(e) {
             cajaInicialUsd: '',
             cajaInicialBs: '',
             webhookUrl: '',
-            autoSend: false,
             records: []
         };
 
@@ -595,7 +598,6 @@ function doPost(e) {
             document.getElementById('header-caja-usd').value = appState.cajaInicialUsd;
             document.getElementById('header-caja-bs').value = appState.cajaInicialBs;
             document.getElementById('sheets-webhook-url').value = appState.webhookUrl;
-            document.getElementById('auto-send-sheets').checked = appState.autoSend;
 
             updateConnectionBadge();
             renderTable();
@@ -701,17 +703,6 @@ function doPost(e) {
             renderTable();
         });
 
-        document.getElementById('auto-send-sheets').addEventListener('change', (e) => {
-            if (e.target.checked && !appState.webhookUrl) {
-                e.target.checked = false;
-                showToast("Primero conecta tu URL de Google Sheets", "warning");
-                openConfigModal();
-                return;
-            }
-            appState.autoSend = e.target.checked;
-            saveState();
-        });
-
         // Cálculo en tiempo real mientras se llenan los campos de la factura
         document.querySelectorAll('.calc-trigger').forEach(input => {
             input.addEventListener('input', updateLivePreview);
@@ -795,10 +786,11 @@ function doPost(e) {
             renderTable();
             clearForm();
 
-            if (appState.autoSend && appState.webhookUrl) {
+            // Guardado automático inmediato siempre que esté conectada la URL
+            if (appState.webhookUrl) {
                 await sendRecordsToSheets([newRecord]);
             } else {
-                showToast(`Registro #${factura} agregado`, "success");
+                showToast(`Registro #${factura} guardado localmente. Conecta Google Sheets para subirlo.`, "warning");
             }
         });
 
@@ -950,13 +942,12 @@ function doPost(e) {
 
             await sendRecordsToSheets(pending);
         }
-
-        // Enviar lote de registros mediante POST (URLSearchParams para evitar bloqueos CORS)
+        // Enviar lote de registros mediante GET directo (100% compatible con redirecciones de Google Apps Script en PC y móvil)
         async function sendRecordsToSheets(recordsToSend) {
             const btn = document.getElementById('btn-sync-all');
             const originalHtml = btn.innerHTML;
             btn.disabled = true;
-            btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Enviando...</span>`;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Guardando en Sheets...</span>`;
             lucide.createIcons();
 
             const payload = {
@@ -968,27 +959,26 @@ function doPost(e) {
             };
 
             try {
-                // Envío usando FormData/URLSearchParams para evitar bloqueos silenciosos de preflight en navegadores móviles
-                const formBody = new URLSearchParams();
-                formBody.append('payload', JSON.stringify(payload));
+                const separator = appState.webhookUrl.includes('?') ? '&' : '?';
+                const targetUrl = `${appState.webhookUrl}${separator}action=save&payload=${encodeURIComponent(JSON.stringify(payload))}&t=${Date.now()}`;
 
-                await fetch(appState.webhookUrl, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    body: formBody
-                });
+                const response = await fetch(targetUrl);
+                const result = await response.json();
 
-                // Marcar registros como enviados
-                const sentIds = new Set(recordsToSend.map(r => r.id));
-                appState.records = appState.records.map(r => 
-                    sentIds.has(r.id) ? { ...r, synced: true } : r
-                );
-                saveState();
-                renderTable();
-                showToast(`${recordsToSend.length} registro(s) enviados a Google Sheets`, "success");
+                if (result && result.status === 'ok') {
+                    const sentIds = new Set(recordsToSend.map(r => r.id));
+                    appState.records = appState.records.map(r => 
+                        sentIds.has(r.id) ? { ...r, synced: true } : r
+                    );
+                    saveState();
+                    renderTable();
+                    showToast(`✅ ${recordsToSend.length} registro(s) guardados en Google Sheets`, "success");
+                } else {
+                    throw new Error(result.message || "Respuesta inesperada de Google Sheets");
+                }
             } catch (error) {
                 console.error("Error enviando a Sheets:", error);
-                showToast("Error de red al conectar con Google Sheets", "error");
+                showToast("No se pudo guardar en Sheets. Verifica que actualizaste la 'Nueva versión' en Apps Script.", "error");
             } finally {
                 btn.disabled = false;
                 btn.innerHTML = originalHtml;
@@ -1029,16 +1019,18 @@ function doPost(e) {
             };
 
             try {
-                const formBody = new URLSearchParams();
-                formBody.append('payload', JSON.stringify(testPayload));
-                await fetch(urlInput, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    body: formBody
-                });
-                showToast("Prueba enviada. Revisa si apareció 'PRUEBA-CONEXION' en tu Google Sheets", "success");
+                const separator = urlInput.includes('?') ? '&' : '?';
+                const targetUrl = `${urlInput}${separator}action=save&payload=${encodeURIComponent(JSON.stringify(testPayload))}&t=${Date.now()}`;
+                const response = await fetch(targetUrl);
+                const result = await response.json();
+
+                if (result && result.status === 'ok') {
+                    showToast("✅ ¡Conexión perfecta! Revisa 'PRUEBA-CONEXION' en tu Google Sheets", "success");
+                } else {
+                    showToast("Error en el script: " + (result.message || "Verifica permisos"), "error");
+                }
             } catch (e) {
-                showToast("Error de conexión al enviar prueba", "error");
+                showToast("Error de conexión. Asegúrate de implementar 'Nueva versión' en Apps Script", "error");
             } finally {
                 btn.disabled = false;
                 btn.textContent = "Probar Envío";
@@ -1096,8 +1088,6 @@ function doPost(e) {
             const url = document.getElementById('sheets-webhook-url').value.trim();
             if (!url) {
                 appState.webhookUrl = '';
-                appState.autoSend = false;
-                document.getElementById('auto-send-sheets').checked = false;
                 saveState();
                 updateConnectionBadge();
                 showToast("Conexión eliminada", "info");
