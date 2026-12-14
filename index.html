@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control de Caja Diaria | Conexión Google Sheets</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fuente Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* Ocultar flechas en inputs numéricos para mayor limpieza visual */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Notificación Toast Flotante -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Barra Superior -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="bg-emerald-600 text-white p-2 rounded-xl shadow-sm">
+                    <i data-lucide="calculator" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight leading-tight">Control de Caja Diaria</h1>
+                    <p class="text-xs text-slate-500 hidden sm:block">Registro de ventas y sincronización con Google Sheets</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Indicador de estado de conexión -->
+                <div id="connection-badge" onclick="openConfigModal()" class="cursor-pointer flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition">
+                    <span id="status-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+                    <span id="status-text" class="hidden sm:inline">Sin conectar a Sheets</span>
+                    <span class="sm:hidden">Sheets</span>
+                </div>
+
+                <!-- Botón Configuración Google Sheets -->
+                <button onclick="openConfigModal()" class="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-medium px-3.5 py-2 rounded-xl shadow-sm transition active:scale-95">
+                    <i data-lucide="settings" class="w-4 h-4"></i>
+                    <span>Conectar Google Sheets</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenido Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- SECCIÓN 1: ENCABEZADO DE JORNADA (Idéntico a la fila superior de la imagen) -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-slate-50 border-b border-slate-200 px-5 py-3 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="calendar-check" class="w-4 h-4 text-emerald-600"></i>
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600">Datos de Jornada y Tasa del Día</h2>
+                </div>
+                <span class="text-xs text-slate-400">Se guarda automáticamente en este dispositivo</span>
+            </div>
+            
+            <div class="p-5 grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- FECHA -->
+                <div class="bg-slate-50/70 p-3.5 rounded-xl border border-slate-200/80 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20 transition">
+                    <label for="header-fecha" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">FECHA</label>
+                    <input type="date" id="header-fecha" class="w-full bg-transparent text-slate-900 font-semibold text-base focus:outline-none">
+                </div>
+
+                <!-- BCV -->
+                <div class="bg-slate-50/70 p-3.5 rounded-xl border border-slate-200/80 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20 transition">
+                    <div class="flex items-center justify-between mb-1">
+                        <label for="header-bcv" class="block text-xs font-bold text-slate-500 uppercase tracking-wider">TASA BCV (Bs / $)</label>
+                        <span class="text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">Referencia</span>
+                    </div>
+                    <div class="relative flex items-center">
+                        <span class="text-slate-400 font-semibold mr-1.5">Bs.</span>
+                        <input type="number" step="0.01" min="0.01" id="header-bcv" placeholder="0.00" class="w-full bg-transparent text-slate-900 font-bold text-lg focus:outline-none">
+                    </div>
+                </div>
+
+                <!-- CAJA (Fondo Inicial $ y Bs) -->
+                <div class="bg-emerald-50/50 p-3.5 rounded-xl border border-emerald-200/80 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20 transition">
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="block text-xs font-bold text-emerald-800 uppercase tracking-wider">CAJA (FONDO INICIAL)</label>
+                        <span class="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-md">Apertura</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div class="relative flex items-center bg-white px-2.5 py-1.5 rounded-lg border border-emerald-200">
+                            <span class="text-emerald-600 font-bold text-xs mr-1">$</span>
+                            <input type="number" step="0.01" inputmode="decimal" id="header-caja-usd" placeholder="0.00" class="w-full bg-transparent text-slate-900 font-bold text-base focus:outline-none" title="Dólares con los que abre la caja">
+                        </div>
+                        <div class="relative flex items-center bg-white px-2.5 py-1.5 rounded-lg border border-amber-200">
+                            <span class="text-amber-600 font-bold text-xs mr-1">Bs</span>
+                            <input type="number" step="0.01" inputmode="decimal" id="header-caja-bs" placeholder="0.00" class="w-full bg-transparent text-slate-900 font-bold text-base focus:outline-none" title="Bolívares con los que abre la caja">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECCIÓN 2: FORMULARIO DE REGISTRO DE MOVIMIENTO -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-emerald-600 px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 text-white">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                    <h2 class="text-sm font-bold uppercase tracking-wider">Registrar Entrada o Salida de Caja</h2>
+                </div>
+                <div class="flex items-center gap-2 text-xs bg-emerald-700/80 px-3 py-1 rounded-lg">
+                    <input type="checkbox" id="auto-send-sheets" class="rounded text-emerald-500 focus:ring-0 cursor-pointer">
+                    <label for="auto-send-sheets" class="cursor-pointer select-none font-medium">Enviar a Google Sheets automáticamente al registrar</label>
+                </div>
+            </div>
+
+            <form id="entry-form" class="p-5 space-y-5">
+                <!-- Grid de las 6 columnas exactas de la plantilla -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+                    
+                    <!-- 1. FACTURA / CONCEPTO -->
+                    <div class="lg:col-span-1">
+                        <label for="input-factura" class="block text-xs font-bold text-slate-700 uppercase mb-1.5">1. FACTURA / CONCEPTO</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                                <i data-lucide="hash" class="w-4 h-4"></i>
+                            </span>
+                            <input type="text" id="input-factura" required placeholder="000123 / Vuelto" class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition">
+                        </div>
+                    </div>
+
+                    <!-- 2. EFECTIVO $ -->
+                    <div>
+                        <label for="input-efectivo-usd" class="block text-xs font-bold text-emerald-700 uppercase mb-1.5">2. EFECTIVO $</label>
+                        <div class="relative flex items-center">
+                            <span class="absolute left-3 text-emerald-600 font-bold text-sm pointer-events-none">$</span>
+                            <input type="number" step="0.01" inputmode="decimal" id="input-efectivo-usd" placeholder="0.00" class="calc-trigger w-full pl-7 pr-11 py-2.5 bg-emerald-50/40 border border-emerald-200 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition">
+                            <button type="button" onclick="toggleSign('input-efectivo-usd')" class="absolute right-1.5 px-2 py-1 text-xs font-extrabold rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 active:scale-95 transition" title="Cambiar signo (+/-)">+/-</button>
+                        </div>
+                    </div>
+
+                    <!-- 3. ZELLE / BINANCE -->
+                    <div class="space-y-1.5">
+                        <label for="input-zelle" class="block text-xs font-bold text-indigo-700 uppercase">3. ZELLE / BINANCE</label>
+                        <div class="relative flex items-center">
+                            <span class="absolute left-3 text-indigo-600 font-bold text-sm pointer-events-none">$</span>
+                            <input type="number" step="0.01" inputmode="decimal" id="input-zelle" placeholder="0.00" class="calc-trigger w-full pl-7 pr-11 py-2.5 bg-indigo-50/40 border border-indigo-200 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none transition">
+                            <button type="button" onclick="toggleSign('input-zelle')" class="absolute right-1.5 px-2 py-1 text-xs font-extrabold rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-800 active:scale-95 transition" title="Cambiar signo (+/-)">+/-</button>
+                        </div>
+                        <input type="text" id="input-ref-zelle" placeholder="Ref. Zelle / Binance" class="w-full px-3 py-1.5 bg-indigo-50/20 border border-indigo-200/80 rounded-lg text-xs font-medium text-indigo-900 placeholder-indigo-400 focus:bg-white focus:border-indigo-500 focus:outline-none transition">
+                    </div>
+
+                    <!-- 4. PUNTO -->
+                    <div>
+                        <label for="input-punto" class="block text-xs font-bold text-blue-700 uppercase mb-1.5">4. PUNTO (Bs)</label>
+                        <div class="relative flex items-center">
+                            <span class="absolute left-3 text-blue-600 font-semibold text-xs pointer-events-none">Bs</span>
+                            <input type="number" step="0.01" inputmode="decimal" id="input-punto" placeholder="0.00" class="calc-trigger w-full pl-8 pr-11 py-2.5 bg-blue-50/40 border border-blue-200 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none transition">
+                            <button type="button" onclick="toggleSign('input-punto')" class="absolute right-1.5 px-2 py-1 text-xs font-extrabold rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-800 active:scale-95 transition" title="Cambiar signo (+/-)">+/-</button>
+                        </div>
+                    </div>
+
+                    <!-- 5. PAGO MOVIL -->
+                    <div class="space-y-1.5">
+                        <label for="input-pagomovil" class="block text-xs font-bold text-purple-700 uppercase">5. PAGO MOVIL (Bs)</label>
+                        <div class="relative flex items-center">
+                            <span class="absolute left-3 text-purple-600 font-semibold text-xs pointer-events-none">Bs</span>
+                            <input type="number" step="0.01" inputmode="decimal" id="input-pagomovil" placeholder="0.00" class="calc-trigger w-full pl-8 pr-11 py-2.5 bg-purple-50/40 border border-purple-200 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 focus:outline-none transition">
+                            <button type="button" onclick="toggleSign('input-pagomovil')" class="absolute right-1.5 px-2 py-1 text-xs font-extrabold rounded-lg bg-purple-100 hover:bg-purple-200 text-purple-800 active:scale-95 transition" title="Cambiar signo (+/-)">+/-</button>
+                        </div>
+                        <input type="text" id="input-ref-pagomovil" placeholder="Ref. Pago Móvil" class="w-full px-3 py-1.5 bg-purple-50/20 border border-purple-200/80 rounded-lg text-xs font-medium text-purple-900 placeholder-purple-400 focus:bg-white focus:border-purple-500 focus:outline-none transition">
+                    </div>
+
+                    <!-- 6. EFECTIVO BS -->
+                    <div>
+                        <label for="input-efectivo-bs" class="block text-xs font-bold text-amber-700 uppercase mb-1.5">6. EFECTIVO BS</label>
+                        <div class="relative flex items-center">
+                            <span class="absolute left-3 text-amber-600 font-semibold text-xs pointer-events-none">Bs</span>
+                            <input type="number" step="0.01" inputmode="decimal" id="input-efectivo-bs" placeholder="0.00" class="calc-trigger w-full pl-8 pr-11 py-2.5 bg-amber-50/40 border border-amber-200 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 focus:outline-none transition">
+                            <button type="button" onclick="toggleSign('input-efectivo-bs')" class="absolute right-1.5 px-2 py-1 text-xs font-extrabold rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 active:scale-95 transition" title="Cambiar signo (+/-)">+/-</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Barra de Previsualización en Tiempo Real y Botón de Acción -->
+                <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+                    <div class="flex flex-wrap items-center gap-4 bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-200/80">
+                        <div>
+                            <span class="text-[11px] uppercase font-bold text-slate-400 block">Total Factura (USD Equiv.)</span>
+                            <span id="preview-total-usd" class="text-lg font-extrabold text-emerald-600">$ 0.00</span>
+                        </div>
+                        <div class="h-8 w-px bg-slate-200"></div>
+                        <div>
+                            <span class="text-[11px] uppercase font-bold text-slate-400 block">Total Factura (Bs Equiv.)</span>
+                            <span id="preview-total-bs" class="text-lg font-extrabold text-slate-700">Bs. 0.00</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="clearForm()" class="px-4 py-3 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">
+                            Limpiar
+                        </button>
+                        <button type="submit" id="btn-submit" class="flex-1 sm:flex-initial flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm px-6 py-3 rounded-xl shadow-md shadow-emerald-600/20 transition active:scale-95">
+                            <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                            <span>Agregar Registro</span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </section>
+
+        <!-- SECCIÓN 3: RESUMEN DE TOTALES DEL DÍA Y SALDO FINAL EN CAJA (TARJETAS KPI) -->
+        <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <span class="text-[11px] font-bold text-slate-400 uppercase block">Efectivo $ (Mov.)</span>
+                <span id="kpi-efectivo-usd" class="text-lg font-extrabold text-emerald-600 mt-1 block">$ 0.00</span>
+                <div class="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                    <span class="font-semibold text-slate-500">En Caja:</span>
+                    <span id="kpi-caja-final-usd" class="font-extrabold text-emerald-800">$ 0.00</span>
+                </div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <span class="text-[11px] font-bold text-slate-400 uppercase block">Zelle / Binance</span>
+                <span id="kpi-zelle" class="text-lg font-extrabold text-indigo-600 mt-1 block">$ 0.00</span>
+                <span class="text-[10px] text-slate-400 mt-2 block">Digital Divisas</span>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <span class="text-[11px] font-bold text-slate-400 uppercase block">Punto (Bs)</span>
+                <span id="kpi-punto" class="text-lg font-extrabold text-blue-600 mt-1 block">Bs. 0.00</span>
+                <span class="text-[10px] text-slate-400 mt-2 block">Punto de Venta</span>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <span class="text-[11px] font-bold text-slate-400 uppercase block">Pago Móvil (Bs)</span>
+                <span id="kpi-pagomovil" class="text-lg font-extrabold text-purple-600 mt-1 block">Bs. 0.00</span>
+                <span class="text-[10px] text-slate-400 mt-2 block">Transferencia Móvil</span>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <span class="text-[11px] font-bold text-slate-400 uppercase block">Efectivo Bs (Mov.)</span>
+                <span id="kpi-efectivo-bs" class="text-lg font-extrabold text-amber-600 mt-1 block">Bs. 0.00</span>
+                <div class="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                    <span class="font-semibold text-slate-500">En Caja:</span>
+                    <span id="kpi-caja-final-bs" class="font-extrabold text-amber-800">Bs. 0.00</span>
+                </div>
+            </div>
+            <div class="bg-slate-900 p-4 rounded-2xl shadow-sm text-white">
+                <span class="text-[11px] font-bold text-slate-400 uppercase block">Ventas Netas ($)</span>
+                <span id="kpi-gran-total-usd" class="text-lg font-extrabold text-emerald-400 mt-1 block">$ 0.00</span>
+                <span id="kpi-gran-total-bs" class="text-[11px] text-slate-300 block">Bs. 0.00</span>
+            </div>
+        </section>
+
+        <!-- SECCIÓN 4: TABLA DE REGISTROS Y ACCIONES DE GOOGLE SHEETS -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div>
+                    <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                        <span>Movimientos Registrados</span>
+                        <span id="records-count" class="bg-slate-100 text-slate-700 text-xs font-bold px-2.5 py-0.5 rounded-full">0</span>
+                    </h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Estructura lista para sincronizar o pegar en tu hoja de cálculo</p>
+                </div>
+
+                <!-- Botones de exportación y sincronización -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <!-- Enviar pendientes a Google Sheets -->
+                    <button onclick="syncAllToGoogleSheets()" id="btn-sync-all" class="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl shadow-sm transition active:scale-95">
+                        <i data-lucide="cloud-upload" class="w-4 h-4"></i>
+                        <span>Guardar Todo en Google Sheets</span>
+                    </button>
+
+                    <!-- Copiar para pegar en Google Sheets (Ctrl+V) -->
+                    <button onclick="copyForGoogleSheets()" class="flex items-center gap-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold px-3.5 py-2.5 rounded-xl transition active:scale-95" title="Copia las filas en formato tabulado para pegar directo en las celdas de Sheets con Ctrl+V">
+                        <i data-lucide="clipboard-copy" class="w-4 h-4"></i>
+                        <span>Copiar Filas (Ctrl+V)</span>
+                    </button>
+
+                    <!-- Descargar CSV -->
+                    <button onclick="exportCSV()" class="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3.5 py-2.5 rounded-xl transition active:scale-95">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span>CSV</span>
+                    </button>
+
+                    <!-- Limpiar día -->
+                    <button onclick="confirmClearDay()" class="flex items-center gap-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold px-3 py-2.5 rounded-xl transition active:scale-95" title="Borrar registros de esta pantalla">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tabla Responsiva -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-100/80 border-b border-slate-200 text-[11px] font-extrabold text-slate-600 uppercase tracking-wider">
+                            <th class="py-3.5 px-4">FACTURA</th>
+                            <th class="py-3.5 px-4 text-right text-emerald-700">EFECTIVO $</th>
+                            <th class="py-3.5 px-4 text-right text-indigo-700">ZELLE / BINANCE</th>
+                            <th class="py-3.5 px-4 text-right text-blue-700">PUNTO</th>
+                            <th class="py-3.5 px-4 text-right text-purple-700">PAGO MOVIL</th>
+                            <th class="py-3.5 px-4 text-right text-amber-700">EFECTIVO BS</th>
+                            <th class="py-3.5 px-4 text-right bg-slate-200/50">TOTAL ($)</th>
+                            <th class="py-3.5 px-4 text-center">SHEETS</th>
+                            <th class="py-3.5 px-4 text-center">ACCIÓN</th>
+                        </tr>
+                    </thead>
+                    <tbody id="records-tbody" class="divide-y divide-slate-100 text-sm">
+                        <!-- Filas dinámicas -->
+                    </tbody>
+                    <tfoot id="records-tfoot" class="bg-slate-50 border-t-2 border-slate-300 font-bold text-slate-900 text-sm hidden">
+                        <tr>
+                            <td class="py-3 px-4 uppercase text-xs font-extrabold text-slate-600">MOVIMIENTOS DEL DÍA</td>
+                            <td id="foot-efectivo-usd" class="py-3 px-4 text-right text-emerald-700">$ 0.00</td>
+                            <td id="foot-zelle" class="py-3 px-4 text-right text-indigo-700">$ 0.00</td>
+                            <td id="foot-punto" class="py-3 px-4 text-right text-blue-700">Bs. 0.00</td>
+                            <td id="foot-pagomovil" class="py-3 px-4 text-right text-purple-700">Bs. 0.00</td>
+                            <td id="foot-efectivo-bs" class="py-3 px-4 text-right text-amber-700">Bs. 0.00</td>
+                            <td id="foot-total-usd" class="py-3 px-4 text-right bg-slate-200/50 text-slate-900 font-extrabold">$ 0.00</td>
+                            <td colspan="2"></td>
+                        </tr>
+                        <tr class="bg-emerald-50/70 border-t border-emerald-200">
+                            <td class="py-3 px-4 uppercase text-xs font-extrabold text-emerald-900">TOTAL EN CAJA (INICIAL + MOV.)</td>
+                            <td id="foot-caja-final-usd" class="py-3 px-4 text-right text-emerald-900 font-extrabold">$ 0.00</td>
+                            <td colspan="3" class="py-3 px-4 text-center text-[11px] font-medium text-slate-500">Arqueo físico efectivo disponible al cierre</td>
+                            <td id="foot-caja-final-bs" class="py-3 px-4 text-right text-amber-900 font-extrabold">Bs. 0.00</td>
+                            <td colspan="3"></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <!-- Estado Vacío -->
+            <div id="empty-state" class="py-12 px-4 text-center">
+                <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                    <i data-lucide="receipt" class="w-6 h-6"></i>
+                </div>
+                <h4 class="text-sm font-bold text-slate-700">No hay movimientos registrados todavía</h4>
+                <p class="text-xs text-slate-500 mt-1 max-w-md mx-auto">Ingresa el número de factura y los montos recibidos en el formulario superior para comenzar el cuadre de caja.</p>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL DE CONFIGURACIÓN GOOGLE SHEETS Y APPS SCRIPT -->
+    <div id="config-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden my-8">
+            <div class="bg-slate-900 px-6 py-4 flex items-center justify-between text-white">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="sheet" class="w-5 h-5 text-emerald-400"></i>
+                    <h3 class="font-bold text-base">Conectar con tu Hoja de Google Sheets</h3>
+                </div>
+                <button onclick="closeConfigModal()" class="text-slate-400 hover:text-white transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
+                <!-- Paso 1: Pegar URL -->
+                <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4">
+                    <label for="sheets-webhook-url" class="block text-xs font-extrabold text-emerald-900 uppercase mb-1.5">
+                        URL de la Aplicación Web (Google Apps Script)
+                    </label>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="url" id="sheets-webhook-url" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="flex-1 px-3.5 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <button onclick="saveWebhookUrl()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm px-5 py-2.5 rounded-xl transition shrink-0">
+                            Guardar URL
+                        </button>
+                    </div>
+                    <p class="text-xs text-emerald-700 mt-2">Una vez guardada, cada vez que presiones <strong>"Guardar Todo en Google Sheets"</strong> (o registres una factura con el envío automático activo), los datos aparecerán en tu hoja.</p>
+                </div>
+
+                <!-- Instrucciones en 3 pasos -->
+                <div class="space-y-3">
+                    <h4 class="text-sm font-bold text-slate-900">¿Cómo obtener tu URL en 3 pasos rápidos?</h4>
+                    
+                    <ol class="text-xs text-slate-600 space-y-2.5 list-decimal pl-4">
+                        <li>
+                            Abre tu hoja de cálculo en <strong>Google Sheets</strong>. En el menú superior ve a <span class="font-semibold text-slate-800">Extensiones &gt; Apps Script</span>.
+                        </li>
+                        <li>
+                            Borra cualquier código que aparezca, <strong>copia y pega el siguiente código</strong> exactamente como está y haz clic en el ícono de guardar (💾):
+                        </li>
+                    </ol>
+
+                    <!-- Bloque de Código Apps Script -->
+                    <div class="relative bg-slate-900 rounded-xl p-4 text-slate-100 font-mono text-xs overflow-x-auto">
+                        <button onclick="copyAppsScriptCode()" class="absolute top-3 right-3 bg-slate-700 hover:bg-slate-600 text-white px-2.5 py-1 rounded-lg text-[11px] font-sans font-semibold flex items-center gap-1 transition">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span>Copiar Código</span>
+                        </button>
+<pre id="apps-script-code" class="leading-relaxed text-emerald-300 pt-4 sm:pt-0">function doGet(e) {
+  return ContentService.createTextOutput("✅ Conexión exitosa: El servidor de Control de Caja Diaria está activo y listo para recibir registros.")
+    .setMimeType(ContentService.MimeType.TEXT);
+}
+
+function doPost(e) {
+  if (!e || !e.postData || !e.postData.contents) {
+    return ContentService.createTextOutput("Aviso: Esta función recibe datos automáticamente desde la app web, no se prueba con el botón Ejecutar.")
+      .setMimeType(ContentService.MimeType.TEXT);
+  }
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var data = JSON.parse(e.postData.contents);
+  
+  // Si la hoja está vacía, crea la estructura con Fecha, BCV y Caja Inicial ($ y Bs)
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(["FECHA", data.fecha, "BCV", data.bcv, "CAJA INICIAL $", Number(data.cajaInicialUsd || 0), "CAJA INICIAL BS", Number(data.cajaInicialBs || 0)]);
+    sheet.appendRow(["", "", "", "", "", "", "", ""]);
+    sheet.appendRow(["FACTURA", "EFECTIVO $", "ZELLE / BINANCE", "REF. ZELLE/BINANCE", "PUNTO", "PAGO MOVIL", "REF. PAGO MOVIL", "EFECTIVO BS"]);
+  } else {
+    // Actualiza cabecera en fila 1 (B1=Fecha, D1=BCV, F1=Caja Inicial $, H1=Caja Inicial Bs)
+    sheet.getRange("B1").setValue(data.fecha);
+    sheet.getRange("D1").setValue(data.bcv);
+    sheet.getRange("E1").setValue("CAJA INICIAL $");
+    sheet.getRange("F1").setValue(Number(data.cajaInicialUsd || 0));
+    sheet.getRange("G1").setValue("CAJA INICIAL BS");
+    sheet.getRange("H1").setValue(Number(data.cajaInicialBs || 0));
+  }
+
+  // Inserta cada movimiento recibido en las columnas A hasta H
+  var registros = data.registros;
+  for (var i = 0; i < registros.length; i++) {
+    var r = registros[i];
+    sheet.appendRow([
+      r.factura,
+      Number(r.efectivoUsd),
+      Number(r.zelle),
+      r.refZelle || "",
+      Number(r.punto),
+      Number(r.pagoMovil),
+      r.refPagoMovil || "",
+      Number(r.efectivoBs)
+    ]);
+  }
+
+  return ContentService.createTextOutput(JSON.stringify({ "status": "ok" }))
+    .setMimeType(ContentService.MimeType.JSON);
+}</pre>
+                    </div>
+
+                    <ol start="3" class="text-xs text-slate-600 space-y-2 list-decimal pl-4">
+                        <li>
+                            Haz clic en el botón azul <span class="font-semibold text-slate-800">Implementar &gt; Nueva implementación</span>. Selecciona tipo <span class="font-semibold text-slate-800">Aplicación web</span>, en <em>"Quién tiene acceso"</em> elige <span class="font-bold text-emerald-700">Cualquier persona</span>, haz clic en <strong>Implementar</strong>, autoriza los permisos y copia la <strong>URL de la aplicación web</strong> para pegarla arriba.
+                        </li>
+                    </ol>
+                </div>
+            </div>
+
+            <div class="bg-slate-50 px-6 py-3.5 border-t border-slate-200 flex justify-end">
+                <button onclick="closeConfigModal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold text-xs rounded-xl transition">
+                    Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE CONFIRMACIÓN PERSONALIZADO (Sin usar confirm()) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200">
+            <div class="flex items-center gap-3 text-rose-600 mb-3">
+                <div class="p-2 bg-rose-100 rounded-full">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <h3 class="font-bold text-base text-slate-900">¿Limpiar registros del día?</h3>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed mb-5">
+                Se borrarán todos los movimientos de la tabla local en esta pantalla. Asegúrate de haberlos guardado en Google Sheets o descargado en CSV antes de continuar.
+            </p>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Cancelar</button>
+                <button onclick="executeClearDay()" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 transition">Sí, limpiar todo</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Inicializar iconos Lucide
+        lucide.createIcons();
+
+        // Estado global de la aplicación
+        let appState = {
+            fecha: new Date().toISOString().split('T')[0],
+            bcv: '',
+            cajaInicialUsd: '',
+            cajaInicialBs: '',
+            webhookUrl: '',
+            autoSend: false,
+            records: []
+        };
+
+        // Cargar datos guardados en localStorage al iniciar
+        function loadState() {
+            try {
+                const saved = localStorage.getItem('caja_diaria_state_v1');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    appState = { ...appState, ...parsed };
+                }
+            } catch (e) {
+                console.error("Error leyendo localStorage:", e);
+            }
+
+            // Rellenar inputs de cabecera
+            document.getElementById('header-fecha').value = appState.fecha;
+            document.getElementById('header-bcv').value = appState.bcv;
+            document.getElementById('header-caja-usd').value = appState.cajaInicialUsd !== undefined ? appState.cajaInicialUsd : '';
+            document.getElementById('header-caja-bs').value = appState.cajaInicialBs !== undefined ? appState.cajaInicialBs : '';
+            document.getElementById('sheets-webhook-url').value = appState.webhookUrl || '';
+            document.getElementById('auto-send-sheets').checked = !!appState.autoSend;
+
+            updateConnectionBadge();
+            renderTable();
+        }
+
+        // Guardar estado en localStorage
+        function saveState() {
+            try {
+                localStorage.setItem('caja_diaria_state_v1', JSON.stringify(appState));
+            } catch (e) {
+                console.error("Error guardando localStorage:", e);
+            }
+        }
+
+        // Escuchar cambios en la cabecera (Fecha, BCV, Caja Inicial $ y Bs)
+        document.getElementById('header-fecha').addEventListener('change', (e) => {
+            appState.fecha = e.target.value;
+            saveState();
+        });
+
+        document.getElementById('header-bcv').addEventListener('input', (e) => {
+            appState.bcv = parseFloat(e.target.value) || '';
+            saveState();
+            updateLivePreview();
+            renderTable(); // Recalcular equivalentes en USD
+        });
+
+        document.getElementById('header-caja-usd').addEventListener('input', (e) => {
+            appState.cajaInicialUsd = e.target.value === '' ? '' : (parseFloat(e.target.value) || 0);
+            saveState();
+            renderTable();
+        });
+
+        document.getElementById('header-caja-bs').addEventListener('input', (e) => {
+            appState.cajaInicialBs = e.target.value === '' ? '' : (parseFloat(e.target.value) || 0);
+            saveState();
+            renderTable();
+        });
+
+        document.getElementById('auto-send-sheets').addEventListener('change', (e) => {
+            if (e.target.checked && !appState.webhookUrl) {
+                e.target.checked = false;
+                showToast("Primero configura la URL de Google Sheets", "warning");
+                openConfigModal();
+                return;
+            }
+            appState.autoSend = e.target.checked;
+            saveState();
+        });
+
+        // Cálculo en tiempo real de la factura que se está escribiendo
+        document.querySelectorAll('.calc-trigger').forEach(input => {
+            input.addEventListener('input', () => {
+                updateInputVisualSign(input);
+                updateLivePreview();
+            });
+        });
+
+        // Alternar signo (+/-) fácilmente desde móvil o escritorio
+        function toggleSign(inputId) {
+            const input = document.getElementById(inputId);
+            if (!input) return;
+            const currentVal = parseFloat(input.value);
+            if (!isNaN(currentVal) && currentVal !== 0) {
+                input.value = (currentVal * -1).toString();
+            } else if (input.value === '-') {
+                input.value = '';
+            } else {
+                input.value = '-';
+            }
+            updateInputVisualSign(input);
+            updateLivePreview();
+            input.focus();
+        }
+
+        // Resaltar en rojo el texto del input si el valor es negativo
+        function updateInputVisualSign(input) {
+            const val = parseFloat(input.value);
+            if ((!isNaN(val) && val < 0) || input.value.startsWith('-')) {
+                input.classList.remove('text-slate-900');
+                input.classList.add('text-red-600');
+            } else {
+                input.classList.remove('text-red-600');
+                input.classList.add('text-slate-900');
+            }
+        }
+
+        function updateLivePreview() {
+            const bcv = parseFloat(document.getElementById('header-bcv').value) || 0;
+            const efUsd = parseFloat(document.getElementById('input-efectivo-usd').value) || 0;
+            const zelle = parseFloat(document.getElementById('input-zelle').value) || 0;
+            const punto = parseFloat(document.getElementById('input-punto').value) || 0;
+            const pagoMovil = parseFloat(document.getElementById('input-pagomovil').value) || 0;
+            const efBs = parseFloat(document.getElementById('input-efectivo-bs').value) || 0;
+
+            const totalDivisas = efUsd + zelle;
+            const totalBolivares = punto + pagoMovil + efBs;
+
+            const totalEnUsd = bcv > 0 ? totalDivisas + (totalBolivares / bcv) : totalDivisas;
+            const totalEnBs = bcv > 0 ? (totalDivisas * bcv) + totalBolivares : totalBolivares;
+
+            const elUsd = document.getElementById('preview-total-usd');
+            const elBs = document.getElementById('preview-total-bs');
+
+            elUsd.textContent = formatCurrency(totalEnUsd, '$');
+            elUsd.className = `text-lg font-extrabold ${totalEnUsd < 0 ? 'text-red-600' : 'text-emerald-600'}`;
+
+            elBs.textContent = formatCurrency(totalEnBs, 'Bs.');
+            elBs.className = `text-lg font-extrabold ${totalEnBs < 0 ? 'text-red-600' : 'text-slate-700'}`;
+        }
+
+        // Registrar nuevo movimiento
+        document.getElementById('entry-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const factura = document.getElementById('input-factura').value.trim();
+            const efectivoUsd = parseFloat(document.getElementById('input-efectivo-usd').value) || 0;
+            const zelle = parseFloat(document.getElementById('input-zelle').value) || 0;
+            const refZelle = document.getElementById('input-ref-zelle').value.trim();
+            const punto = parseFloat(document.getElementById('input-punto').value) || 0;
+            const pagoMovil = parseFloat(document.getElementById('input-pagomovil').value) || 0;
+            const refPagoMovil = document.getElementById('input-ref-pagomovil').value.trim();
+            const efectivoBs = parseFloat(document.getElementById('input-efectivo-bs').value) || 0;
+
+            if (!factura) {
+                showToast("Ingresa el número de factura o concepto", "error");
+                return;
+            }
+
+            if (efectivoUsd === 0 && zelle === 0 && punto === 0 && pagoMovil === 0 && efectivoBs === 0) {
+                showToast("Ingresa al menos un monto distinto de 0 (positivo o negativo)", "warning");
+                return;
+            }
+
+            const newRecord = {
+                id: Date.now().toString(),
+                factura,
+                efectivoUsd,
+                zelle,
+                refZelle,
+                punto,
+                pagoMovil,
+                refPagoMovil,
+                efectivoBs,
+                synced: false
+            };
+
+            appState.records.push(newRecord);
+            saveState();
+            renderTable();
+            clearForm();
+            showToast(`Movimiento "${factura}" agregado`, "success");
+
+            // Si está activo el envío automático a Google Sheets
+            if (appState.autoSend && appState.webhookUrl) {
+                await sendRecordsToSheets([newRecord]);
+            }
+        });
+
+        function clearForm() {
+            document.getElementById('entry-form').reset();
+            document.querySelectorAll('.calc-trigger').forEach(input => updateInputVisualSign(input));
+            updateLivePreview();
+            document.getElementById('input-factura').focus();
+        }
+
+        // Renderizar tabla y actualizar KPIs
+        function renderTable() {
+            const tbody = document.getElementById('records-tbody');
+            const tfoot = document.getElementById('records-tfoot');
+            const emptyState = document.getElementById('empty-state');
+            const bcv = parseFloat(appState.bcv) || 0;
+
+            document.getElementById('records-count').textContent = appState.records.length;
+
+            let sumEfUsd = 0, sumZelle = 0, sumPunto = 0, sumPagoMovil = 0, sumEfBs = 0, sumTotalUsd = 0;
+
+            if (appState.records.length === 0) {
+                tbody.innerHTML = '';
+                tfoot.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+                tfoot.classList.remove('hidden');
+
+                tbody.innerHTML = appState.records.map((r) => {
+                    const rowUsd = r.efectivoUsd + r.zelle;
+                    const rowBs = r.punto + r.pagoMovil + r.efectivoBs;
+                    const rowEquivUsd = bcv > 0 ? rowUsd + (rowBs / bcv) : rowUsd;
+
+                    sumEfUsd += r.efectivoUsd;
+                    sumZelle += r.zelle;
+                    sumPunto += r.punto;
+                    sumPagoMovil += r.pagoMovil;
+                    sumEfBs += r.efectivoBs;
+                    sumTotalUsd += rowEquivUsd;
+
+                    const syncBadge = r.synced 
+                        ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700"><i data-lucide="check" class="w-3 h-3"></i> Enviado</span>`
+                        : `<button onclick="syncSingleRecord('${r.id}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-700 hover:bg-amber-200 transition" title="Enviar solo esta fila a Sheets"><i data-lucide="upload-cloud" class="w-3 h-3"></i> Pendiente</button>`;
+
+                    const zelleRefBadge = r.refZelle 
+                        ? `<span class="mt-1 inline-block text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/80 px-1.5 py-0.5 rounded">Ref: ${escapeHtml(r.refZelle)}</span>` 
+                        : '';
+
+                    const pagoMovilRefBadge = r.refPagoMovil 
+                        ? `<span class="mt-1 inline-block text-[10px] font-semibold bg-purple-50 text-purple-700 border border-purple-200/80 px-1.5 py-0.5 rounded">Ref: ${escapeHtml(r.refPagoMovil)}</span>` 
+                        : '';
+
+                    const getCellClass = (val, posClass) => {
+                        if (val < 0) return 'text-red-600 font-bold';
+                        if (val > 0) return posClass;
+                        return 'text-slate-300';
+                    };
+
+                    return `
+                        <tr class="hover:bg-slate-50/80 transition">
+                            <td class="py-3 px-4 font-bold text-slate-900">${escapeHtml(r.factura)}</td>
+                            <td class="py-3 px-4 text-right font-medium ${getCellClass(r.efectivoUsd, 'text-emerald-700')}">${r.efectivoUsd !== 0 ? formatCurrency(r.efectivoUsd, '$') : '-'}</td>
+                            <td class="py-3 px-4 text-right font-medium ${getCellClass(r.zelle, 'text-indigo-700')}">
+                                <div>${r.zelle !== 0 ? formatCurrency(r.zelle, '$') : '-'}</div>
+                                ${zelleRefBadge}
+                            </td>
+                            <td class="py-3 px-4 text-right font-medium ${getCellClass(r.punto, 'text-blue-700')}">${r.punto !== 0 ? formatCurrency(r.punto, 'Bs.') : '-'}</td>
+                            <td class="py-3 px-4 text-right font-medium ${getCellClass(r.pagoMovil, 'text-purple-700')}">
+                                <div>${r.pagoMovil !== 0 ? formatCurrency(r.pagoMovil, 'Bs.') : '-'}</div>
+                                ${pagoMovilRefBadge}
+                            </td>
+                            <td class="py-3 px-4 text-right font-medium ${getCellClass(r.efectivoBs, 'text-amber-700')}">${r.efectivoBs !== 0 ? formatCurrency(r.efectivoBs, 'Bs.') : '-'}</td>
+                            <td class="py-3 px-4 text-right font-bold ${rowEquivUsd < 0 ? 'text-red-600' : 'text-slate-900'} bg-slate-100/60">${formatCurrency(rowEquivUsd, '$')}</td>
+                            <td class="py-3 px-4 text-center">${syncBadge}</td>
+                            <td class="py-3 px-4 text-center">
+                                <button onclick="deleteRecord('${r.id}')" class="text-slate-400 hover:text-rose-600 p-1 rounded-lg hover:bg-rose-50 transition" title="Eliminar fila">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            // Actualizar pie de tabla con soporte para totales negativos en rojo
+            updateSummaryElement('foot-efectivo-usd', sumEfUsd, '$', 'text-emerald-700');
+            updateSummaryElement('foot-zelle', sumZelle, '$', 'text-indigo-700');
+            updateSummaryElement('foot-punto', sumPunto, 'Bs.', 'text-blue-700');
+            updateSummaryElement('foot-pagomovil', sumPagoMovil, 'Bs.', 'text-purple-700');
+            updateSummaryElement('foot-efectivo-bs', sumEfBs, 'Bs.', 'text-amber-700');
+            updateSummaryElement('foot-total-usd', sumTotalUsd, '$', 'text-slate-900');
+
+            // Calcular saldo final en caja físico (Fondo Inicial + Movimientos del día)
+            const inicialUsd = parseFloat(appState.cajaInicialUsd) || 0;
+            const inicialBs = parseFloat(appState.cajaInicialBs) || 0;
+            const cajaFinalUsd = inicialUsd + sumEfUsd;
+            const cajaFinalBs = inicialBs + sumEfBs;
+
+            updateSummaryElement('foot-caja-final-usd', cajaFinalUsd, '$', 'text-emerald-900');
+            updateSummaryElement('foot-caja-final-bs', cajaFinalBs, 'Bs.', 'text-amber-900');
+
+            // Actualizar tarjetas superiores KPI
+            const totalBsGeneral = bcv > 0 ? sumTotalUsd * bcv : (sumPunto + sumPagoMovil + sumEfBs);
+            updateSummaryElement('kpi-efectivo-usd', sumEfUsd, '$', 'text-emerald-600');
+            updateSummaryElement('kpi-caja-final-usd', cajaFinalUsd, '$', 'text-emerald-800');
+            updateSummaryElement('kpi-zelle', sumZelle, '$', 'text-indigo-600');
+            updateSummaryElement('kpi-punto', sumPunto, 'Bs.', 'text-blue-600');
+            updateSummaryElement('kpi-pagomovil', sumPagoMovil, 'Bs.', 'text-purple-600');
+            updateSummaryElement('kpi-efectivo-bs', sumEfBs, 'Bs.', 'text-amber-600');
+            updateSummaryElement('kpi-caja-final-bs', cajaFinalBs, 'Bs.', 'text-amber-800');
+            updateSummaryElement('kpi-gran-total-usd', sumTotalUsd, '$', 'text-emerald-400');
+            updateSummaryElement('kpi-gran-total-bs', totalBsGeneral, 'Bs.', 'text-slate-300');
+
+            lucide.createIcons();
+        }
+
+        function updateSummaryElement(id, val, symbol, defaultColorClass) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.textContent = formatCurrency(val, symbol);
+            if (val < 0) {
+                el.classList.remove(defaultColorClass);
+                el.classList.add('text-red-500');
+            } else {
+                el.classList.remove('text-red-500');
+                el.classList.add(defaultColorClass);
+            }
+        }
+
+        async function syncSingleRecord(id) {
+            const record = appState.records.find(r => r.id === id);
+            if (!record) return;
+            await sendRecordsToSheets([record]);
+        }
+
+        async function syncAllToGoogleSheets() {
+            if (!appState.webhookUrl) {
+                showToast("Configura primero la URL de Google Sheets", "warning");
+                openConfigModal();
+                return;
+            }
+
+            const pending = appState.records.filter(r => !r.synced);
+            if (pending.length === 0) {
+                showToast("Todos los registros ya están guardados en Google Sheets", "info");
+                return;
+            }
+
+            await sendRecordsToSheets(pending);
+        }
+
+        async function sendRecordsToSheets(recordsToSend) {
+            if (!appState.webhookUrl) return;
+
+            const btn = document.getElementById('btn-sync-all');
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Enviando...</span>`;
+            lucide.createIcons();
+
+            const payload = {
+                fecha: appState.fecha,
+                bcv: appState.bcv || 0,
+                cajaInicialUsd: parseFloat(appState.cajaInicialUsd) || 0,
+                cajaInicialBs: parseFloat(appState.cajaInicialBs) || 0,
+                registros: recordsToSend.map(r => ({
+                    factura: r.factura,
+                    efectivoUsd: r.efectivoUsd,
+                    zelle: r.zelle,
+                    refZelle: r.refZelle || '',
+                    punto: r.punto,
+                    pagoMovil: r.pagoMovil,
+                    refPagoMovil: r.refPagoMovil || '',
+                    efectivoBs: r.efectivoBs
+                }))
+            };
+
+            try {
+                // Google Apps Script Web App requiere mode: 'no-cors' o text/plain para evitar bloqueo CORS en navegadores
+                await fetch(appState.webhookUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: {
+                        'Content-Type': 'text/plain;charset=utf-8'
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                // Marcar registros como enviados
+                const sentIds = new Set(recordsToSend.map(r => r.id));
+                appState.records = appState.records.map(r => 
+                    sentIds.has(r.id) ? { ...r, synced: true } : r
+                );
+                saveState();
+                renderTable();
+                showToast(`${recordsToSend.length} registro(s) enviados a Google Sheets`, "success");
+            } catch (error) {
+                console.error("Error enviando a Sheets:", error);
+                showToast("Error de red al conectar con Google Sheets", "error");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+                lucide.createIcons();
+            }
+        }
+
+        // Copiar al portapapeles en formato tabulado (TSV) para pegar directo en Google Sheets (Ctrl+V)
+        function copyForGoogleSheets() {
+            if (appState.records.length === 0) {
+                showToast("No hay registros para copiar", "warning");
+                return;
+            }
+
+            // Generar filas separadas por tabulador (\t) incluyendo las referencias
+            const lines = appState.records.map(r => 
+                [
+                    r.factura, 
+                    r.efectivoUsd, 
+                    r.zelle, 
+                    r.refZelle || '', 
+                    r.punto, 
+                    r.pagoMovil, 
+                    r.refPagoMovil || '', 
+                    r.efectivoBs
+                ].join('\t')
+            );
+            const tsvText = lines.join('\n');
+
+            // Usar textarea temporal + execCommand('copy') para compatibilidad total
+            const textArea = document.createElement("textarea");
+            textArea.value = tsvText;
+            textArea.style.position = "fixed";
+            textArea.style.left = "-9999px";
+            document.body.appendChild(textArea);
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                showToast("Filas copiadas. Ve a tu Google Sheets y presiona Ctrl+V", "success");
+            } catch (err) {
+                showToast("No se pudo copiar al portapapeles", "error");
+            }
+            document.body.removeChild(textArea);
+        }
+
+        // Eliminar un registro individual
+        function deleteRecord(id) {
+            appState.records = appState.records.filter(r => r.id !== id);
+            saveState();
+            renderTable();
+            showToast("Registro eliminado", "info");
+        }
+
+        // Guardar URL del Webhook de Google Apps Script
+        function saveWebhookUrl() {
+            const url = document.getElementById('sheets-webhook-url').value.trim();
+            if (!url) {
+                appState.webhookUrl = '';
+                appState.autoSend = false;
+                document.getElementById('auto-send-sheets').checked = false;
+                saveState();
+                updateConnectionBadge();
+                showToast("Conexión eliminada", "info");
+                closeConfigModal();
+                return;
+            }
+            if (!url.startsWith('https://script.google.com/')) {
+                showToast("La URL debe comenzar con https://script.google.com/", "warning");
+                return;
+            }
+            appState.webhookUrl = url;
+            saveState();
+            updateConnectionBadge();
+            showToast("URL de Google Sheets guardada correctamente", "success");
+            closeConfigModal();
+        }
+
+        // Actualizar indicador visual de conexión en la barra superior
+        function updateConnectionBadge() {
+            const badge = document.getElementById('connection-badge');
+            const dot = document.getElementById('status-dot');
+            const text = document.getElementById('status-text');
+            if (!badge || !dot || !text) return;
+
+            if (appState.webhookUrl) {
+                badge.className = "cursor-pointer flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition";
+                dot.className = "w-2 h-2 rounded-full bg-emerald-500 animate-pulse";
+                text.textContent = "Conectado a Sheets";
+            } else {
+                badge.className = "cursor-pointer flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition";
+                dot.className = "w-2 h-2 rounded-full bg-amber-500";
+                text.textContent = "Sin conectar a Sheets";
+            }
+        }
+
+        // Exportar a archivo CSV con la estructura exacta de la plantilla + referencias y caja inicial
+        function exportCSV() {
+            if (appState.records.length === 0) {
+                showToast("No hay registros para exportar", "warning");
+                return;
+            }
+
+            const initUsd = parseFloat(appState.cajaInicialUsd) || 0;
+            const initBs = parseFloat(appState.cajaInicialBs) || 0;
+
+            let csv = [];
+            // Fila 1: Cabecera de jornada con apertura en $ y Bs
+            csv.push(`FECHA,${appState.fecha},BCV,${appState.bcv || 0},CAJA INICIAL $,${initUsd},CAJA INICIAL BS,${initBs}`);
+            // Fila 2: Vacía
+            csv.push(`,,,,,,,`);
+            // Fila 3: Encabezados de columnas con referencias
+            csv.push(`FACTURA,EFECTIVO $,ZELLE / BINANCE,REF. ZELLE/BINANCE,PUNTO,PAGO MOVIL,REF. PAGO MOVIL,EFECTIVO BS`);
+
+            // Filas de datos
+            appState.records.forEach(r => {
+                csv.push(`"${r.factura}",${r.efectivoUsd},${r.zelle},"${r.refZelle || ''}",${r.punto},${r.pagoMovil},"${r.refPagoMovil || ''}",${r.efectivoBs}`);
+            });
+
+            const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + csv.join("\n");
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `Caja_Diaria_${appState.fecha}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast("Archivo CSV descargado", "success");
+        }
+
+        // Copiar código de Google Apps Script
+        function copyAppsScriptCode() {
+            const code = document.getElementById('apps-script-code').innerText;
+            const textArea = document.createElement("textarea");
+            textArea.value = code;
+            textArea.style.position = "fixed";
+            textArea.style.left = "-9999px";
+            document.body.appendChild(textArea);
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                showToast("Código de Apps Script copiado", "success");
+            } catch (err) {
+                showToast("Error al copiar código", "error");
+            }
+            document.body.removeChild(textArea);
+        }
+
+        // Control de Modales
+        function openConfigModal() {
+            document.getElementById('config-modal').classList.remove('hidden');
+        }
+        function closeConfigModal() {
+            document.getElementById('config-modal').classList.add('hidden');
+        }
+        function confirmClearDay() {
+            if (appState.records.length === 0) return;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+        }
+        function executeClearDay() {
+            appState.records = [];
+            saveState();
+            renderTable();
+            closeConfirmModal();
+            showToast("Tabla limpiada para una nueva jornada", "info");
+        }
+
+        // Utilidades
+        function formatCurrency(num, symbol) {
+            const n = Number(num || 0);
+            const sign = n < 0 ? '-' : '';
+            const formatted = Math.abs(n).toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+            return `${sign}${symbol} ${formatted}`;
+        }
+
+        function formatNum(num) {
+            return Number(num || 0).toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const styles = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                warning: 'bg-amber-500 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+
+            toast.className = `${styles[type] || styles.info} px-4 py-3 rounded-xl shadow-lg text-xs font-bold flex items-center gap-2 transform transition-all duration-300 translate-y-2 opacity-0 pointer-events-auto`;
+            toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+            
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // Arrancar aplicación
+        window.addEventListener('DOMContentLoaded', loadState);
+    </script>
+</body>
+</html>
