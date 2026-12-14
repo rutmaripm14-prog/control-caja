@@ -1291,6 +1291,27 @@ function jsonOut(obj) {
         let autoSaveAdjTimer = null;
         let pendingConfirmAction = null;
 
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            const styles = {
+                success: 'bg-emerald-900/95 border-emerald-500/60 text-emerald-100',
+                error: 'bg-rose-950/95 border-rose-500/60 text-rose-100',
+                info: 'bg-slate-900/95 border-slate-700 text-slate-100'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-lg text-xs font-bold transition-all duration-200 ${styles[type] || styles.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 220);
+            }, 2800);
+        }
+
         function syncStatsFilterControls(fecha) {
             const targetDate = fecha || appState.currentFecha || new Date().toISOString().split('T')[0];
             if (!statsExactDate) statsExactDate = targetDate;
