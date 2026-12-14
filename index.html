@@ -31,10 +31,8 @@
         }
         body.dark-mode .bg-slate-50,
         body.dark-mode .bg-slate-50\/70,
-        body.dark-mode .bg-slate-50\/80,
         body.dark-mode .bg-slate-50\/90,
         body.dark-mode .bg-slate-100,
-        body.dark-mode .bg-slate-100\/70,
         body.dark-mode .bg-slate-100\/80 {
             background-color: #1e293b !important;
             border-color: #334155 !important;
@@ -445,7 +443,7 @@
                                     <span id="rec-global-status-text">Descuadre</span>
                                 </span>
                             </div>
-                            <p class="text-xs text-slate-500">Conciliación rápida de Reportes Z fiscales, divisas físicas en caja y entradas bancarias Bancamiga.</p>
+                            <p class="text-xs text-slate-500">Conciliación rápida de Reportes Z fiscales, entradas en caja y abonos bancarios Bancamiga.</p>
                         </div>
                     </div>
 
@@ -489,7 +487,7 @@
                         <div>
                             <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">COMISIONES / RETENCIONES</span>
                             <div id="rec-kpi-bank-comm" class="text-xl sm:text-2xl font-extrabold text-amber-600 mt-1">Bs. 0,00</div>
-                            <div id="rec-kpi-bank-gross-comm" class="text-xs text-slate-500 mt-1">0.00% sobre monto bruto (Bs. 0,00)</div>
+                            <div id="rec-kpi-bank-gross-comm" class="text-xs text-slate-500 mt-1">0,00% sobre monto bruto (Bs. 0,00)</div>
                         </div>
                         <span class="px-2 py-1 rounded-lg bg-amber-50 text-amber-700 text-xs font-extrabold">%</span>
                     </div>
@@ -504,12 +502,12 @@
                     </div>
                 </div>
 
-                <!-- Comparativa por Medio de Pago -->
+                <!-- Comparativa por Medio de Pago y Entradas en Caja -->
                 <div class="bg-white rounded-2xl border border-slate-200/90 p-5 space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <h3 class="text-base font-extrabold text-slate-900">Comparativa por Medio de Pago: Reporte Z vs. Bancamiga (Bs.)</h3>
-                            <p class="text-xs text-slate-500">Contraste visual entre lo cobrado en caja según Reporte Z y lo registrado en Bancamiga (las divisas físicas son efectivo en caja, no abono bancario).</p>
+                            <p class="text-xs text-slate-500">Contraste visual entre lo cobrado en caja según Reporte Z y lo registrado en Bancamiga por canal.</p>
                         </div>
                         <div class="flex items-center gap-4 text-xs font-bold">
                             <span class="inline-flex items-center gap-1.5 text-slate-900">
@@ -530,12 +528,12 @@
                     <div class="bg-slate-50/80 border border-slate-200/90 rounded-xl p-4 space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div>
-                                <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Comparativa Directa con Registros de Caja Diaria</h4>
-                                <p class="text-[11px] text-slate-500">Compara los movimientos cargados en Control de Caja Diaria (incluyendo dólares físicos en caja) contra el Reporte Z.</p>
+                                <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Estadística de Entradas en Caja vs. Reporte Z</h4>
+                                <p class="text-[11px] text-slate-500">Refleja directamente lo que entra en caja (incluyendo dólares físicos en caja y Zelle/Binance) frente al Reporte Z.</p>
                             </div>
-                            <span id="caja-vs-z-badge" class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-800">Caja: Bs. 0,00</span>
+                            <span id="caja-vs-z-badge" class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-800">Entrado en Caja: Bs. 0,00 ($ 0.00)</span>
                         </div>
-                        <div id="caja-vs-reconcile-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs"></div>
+                        <div id="caja-vs-reconcile-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs"></div>
                     </div>
                 </div>
             </section>
@@ -559,15 +557,9 @@
             <!-- SUB-PESTAÑA 1: REPORTE Z DIARIO -->
             <div id="reconcile-subtab-z" class="space-y-6">
                 <section class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                            <h3 class="text-base font-extrabold text-slate-900">Registrar Nuevo Reporte Z Diario</h3>
-                            <p class="text-xs text-slate-500">Calcula automáticamente IVA 16%, divisas físicas en Bs., Total Z y cuadre de caja.</p>
-                        </div>
-                        <button type="button" onclick="importCajaToZ()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">
-                            <i data-lucide="arrow-down-circle" class="w-3.5 h-3.5"></i>
-                            <span>Traer desde Caja del Día</span>
-                        </button>
+                    <div>
+                        <h3 class="text-base font-extrabold text-slate-900">Registrar Nuevo Reporte Z Diario</h3>
+                        <p class="text-xs text-slate-500">Calcula automáticamente IVA 16%, divisas físicas en Bs., Total Z y cuadre de caja.</p>
                     </div>
 
                     <form id="z-report-form" class="space-y-4">
@@ -620,7 +612,7 @@
                                 <input type="number" step="0.01" inputmode="decimal" id="z-cash-bs" placeholder="0,00" class="z-calc-trigger w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm font-semibold focus:border-slate-900 focus:outline-none">
                             </div>
                             <div class="space-y-1">
-                                <label for="z-usd-received" class="block text-xs font-bold text-slate-700">Divisas Físicas USD ($)</label>
+                                <label for="z-usd-received" class="block text-xs font-bold text-slate-700">Divisas Recibidas (USD)</label>
                                 <input type="number" step="0.01" inputmode="decimal" id="z-usd-received" placeholder="0,00" class="z-calc-trigger w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm font-semibold focus:border-slate-900 focus:outline-none">
                             </div>
                         </div>
@@ -632,7 +624,7 @@
                                     <span id="z-calc-iva" class="text-sm font-extrabold text-slate-900">Bs. 0,00</span>
                                 </div>
                                 <div>
-                                    <span class="block text-[11px] font-medium text-slate-500">Divisas Físicas en Bs.</span>
+                                    <span class="block text-[11px] font-medium text-slate-500">Divisas en Bs.</span>
                                     <span id="z-calc-usd-bs" class="text-sm font-extrabold text-slate-900">Bs. 0,00</span>
                                 </div>
                                 <div>
@@ -666,7 +658,7 @@
                     <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
                         <div>
                             <h3 class="text-base font-extrabold text-slate-900">Historial de Reportes Z Cargados</h3>
-                            <p class="text-xs text-slate-500">Desglose fiscal y medios de cobro registrados en caja (incluyendo dólares físicos en caja).</p>
+                            <p class="text-xs text-slate-500">Desglose fiscal y medios de cobro registrados en caja.</p>
                         </div>
                         <span id="z-records-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700">0 registros</span>
                     </div>
@@ -685,7 +677,7 @@
                                     <th class="py-3 px-3.5 text-right">PAGO MÓVIL</th>
                                     <th class="py-3 px-3.5 text-right">TRANSF.</th>
                                     <th class="py-3 px-3.5 text-right">EFECTIVO BS.</th>
-                                    <th class="py-3 px-3.5 text-right">DIVISAS FÍSICAS (USD / BS.)</th>
+                                    <th class="py-3 px-3.5 text-right">DIVISAS (USD / BS.)</th>
                                     <th class="py-3 px-3.5 text-center">CUADRE CAJA</th>
                                     <th class="py-3 px-3.5 text-center">ACCIONES</th>
                                 </tr>
@@ -704,7 +696,7 @@
                 <section class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
                     <div>
                         <h3 class="text-base font-extrabold text-slate-900">Registrar Entrada Bancaria — Bancamiga</h3>
-                        <p class="text-xs text-slate-500">Detecta automáticamente el canal (POS, Pago Móvil, Transferencia, Efectivo), extrae #Lote y calcula comisión.</p>
+                        <p class="text-xs text-slate-500">Detecta automáticamente el canal (POS, Pago Móvil, Transferencia, Efectivo, Divisas), extrae #Lote y calcula comisión.</p>
                     </div>
 
                     <form id="bank-entry-form" class="space-y-4">
@@ -743,6 +735,7 @@
                                     <option value="Pago Móvil">Pago Móvil</option>
                                     <option value="Transferencia" selected>Transferencia</option>
                                     <option value="Efectivo Bs.">Efectivo Bs.</option>
+                                    <option value="Divisas">Divisas</option>
                                 </select>
                             </div>
                             <div class="space-y-1">
@@ -789,6 +782,7 @@
                                 <option value="Pago Móvil">Pago Móvil</option>
                                 <option value="Transferencia">Transferencia</option>
                                 <option value="Efectivo Bs.">Efectivo Bs.</option>
+                                <option value="Divisas">Divisas</option>
                             </select>
                         </div>
                     </div>
@@ -851,7 +845,7 @@
                     <section class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
                         <div>
                             <h3 class="text-base font-extrabold text-slate-900">Puente de Conciliación (Z vs. Bancamiga)</h3>
-                            <p class="text-xs text-slate-500">Explica cómo se relaciona el total de ventas fiscales con los abonos netos en cuenta, las divisas físicas en caja y las partidas en tránsito.</p>
+                            <p class="text-xs text-slate-500">Explica cómo se relaciona el total de ventas fiscales con los abonos netos en cuenta y las partidas en tránsito.</p>
                         </div>
 
                         <div class="space-y-2.5 pt-1 text-xs sm:text-sm">
@@ -868,7 +862,7 @@
                                 <span id="bridge-pos-transit-line" class="font-bold text-amber-600">-Bs. 0,00</span>
                             </div>
                             <div class="flex items-center justify-between py-2.5 px-3.5 rounded-xl bg-slate-50/70 border border-slate-200/60">
-                                <span class="font-medium text-slate-700">(-) Efectivo Bs. / Divisas Físicas en Caja o No Depositados</span>
+                                <span class="font-medium text-slate-700">(-) Efectivo Bs. / Divisas en Caja o No Depositados</span>
                                 <span id="bridge-cash-not-dep-line" class="font-bold text-amber-600">-Bs. 0,00</span>
                             </div>
                             <div class="flex items-center justify-between py-2.5 px-3.5 rounded-xl bg-slate-50/70 border border-slate-200/60">
@@ -889,7 +883,7 @@
                     <section class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
                         <div>
                             <h3 class="text-base font-extrabold text-slate-900">Partidas en Tránsito y Custodia de Caja</h3>
-                            <p class="text-xs text-slate-500">Ajusta montos pendientes de liquidación bancaria o resguardados en efectivo/divisas físicas en caja.</p>
+                            <p class="text-xs text-slate-500">Ajusta montos pendientes de liquidación bancaria o resguardados en bóveda para afinar el puente.</p>
                         </div>
 
                         <div class="space-y-3.5">
@@ -900,9 +894,9 @@
                             </div>
 
                             <div class="space-y-1">
-                                <label for="adj-cash-not-dep" class="block text-xs font-bold text-slate-800">Efectivo Bs. y Divisas Físicas en Caja / No Depositados (Bs.)</label>
+                                <label for="adj-cash-not-dep" class="block text-xs font-bold text-slate-800">Efectivo Bs. y Divisas en Caja / No Depositados (Bs.)</label>
                                 <input type="number" step="0.01" inputmode="decimal" id="adj-cash-not-dep" placeholder="0,00" class="adj-trigger w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm font-semibold focus:border-teal-600 focus:outline-none">
-                                <p class="text-[11px] text-slate-400">Dólares en físico o bolívares en efectivo resguardados en caja o bóveda (no pasan por banco).</p>
+                                <p class="text-[11px] text-slate-400">Efectivo en bolívares o divisas retenidos en caja chica/bóveda o usados en gastos de caja.</p>
                             </div>
 
                             <div class="space-y-1">
@@ -1059,7 +1053,7 @@ function handleRequest(e) {
       try { payload = JSON.parse(params.payload || '{}'); } catch (err) { payload = {}; }
       var zSheet = ss.getSheetByName('APP_REPORTES_Z') || ss.insertSheet('APP_REPORTES_Z');
       if (zSheet.getLastRow() === 0) {
-        zSheet.appendRow(['FECHA', 'N_REPORTE_Z', 'TASA_BCV', 'VENTAS_EXENTAS', 'BASE_IMPONIBLE', 'IVA_16', 'NOTAS_CREDITO', 'DIVISAS_FISICAS_USD', 'EQUIV_DIVISAS_BS', 'TOTAL_Z', 'POS_Z', 'PAGO_MOVIL_Z', 'TRANSF_Z', 'EFECTIVO_BS_Z', 'ACTUALIZADO_EN']);
+        zSheet.appendRow(['FECHA', 'N_REPORTE_Z', 'TASA_BCV', 'VENTAS_EXENTAS', 'BASE_IMPONIBLE', 'IVA_16', 'NOTAS_CREDITO', 'DIVISAS_USD', 'EQUIV_DIVISAS_BS', 'TOTAL_Z', 'POS_Z', 'PAGO_MOVIL_Z', 'TRANSF_Z', 'EFECTIVO_BS_Z', 'ACTUALIZADO_EN']);
       }
       var zList = payload.zRecords || [];
       if (zSheet.getLastRow() > 1) {
@@ -1962,39 +1956,6 @@ function jsonOut(obj) {
             saveState();
         }
 
-        function importCajaToZ() {
-            const fecha = document.getElementById('z-date')?.value || appState.currentFecha;
-            const day = getDayData(fecha);
-            const bcv = parseNum(document.getElementById('header-bcv')?.value) || parseNum(day.bcv);
-
-            let sumEfUsd = 0;
-            let sumPunto = 0;
-            let sumPm = 0;
-            let sumEfBs = 0;
-
-            (day.records || []).forEach(r => {
-                sumEfUsd += parseNum(r.efectivoUsd);
-                sumPunto += parseNum(r.punto);
-                sumPm += parseNum(r.pagomovil);
-                sumEfBs += parseNum(r.efectivoBs);
-            });
-
-            const setVal = (id, v) => {
-                const el = document.getElementById(id);
-                if (el) el.value = v ? Number(v).toFixed(2) : '';
-            };
-
-            setVal('z-bcv-rate', bcv);
-            setVal('z-pos', sumPunto);
-            setVal('z-pm', sumPm);
-            setVal('z-cash-bs', sumEfBs);
-            setVal('z-usd-received', sumEfUsd);
-
-            persistZFormToState();
-            recalculateReconciliation();
-            showToast('Totales y divisas físicas cargados desde Caja del Día', 'success');
-        }
-
         function autoDetectBankChannelAndLot() {
             const desc = (document.getElementById('bank-desc')?.value || '').toUpperCase();
             const channelSelect = document.getElementById('bank-channel');
@@ -2010,6 +1971,8 @@ function jsonOut(obj) {
                     channelSelect.value = 'POS';
                 } else if (desc.includes('PAGO MOVIL') || desc.includes('PAGO MÓVIL') || desc.includes('P2C') || desc.includes('C2P')) {
                     channelSelect.value = 'Pago Móvil';
+                } else if (desc.includes('DIVISA') || desc.includes('USD') || desc.includes('ZELLE') || desc.includes('BINANCE')) {
+                    channelSelect.value = 'Divisas';
                 } else if (desc.includes('EFECTIVO') || desc.includes('TAQUILLA')) {
                     channelSelect.value = 'Efectivo Bs.';
                 } else {
@@ -2041,14 +2004,25 @@ function jsonOut(obj) {
         function deleteZRecord(fecha) {
             const day = getDayData(fecha);
             day.zRecord = {
-                date: fecha, zNumber: '', bcvRate: day.bcv || '', exempt: '', taxable: '',
-                iva: '', creditNotes: '', usdReceived: '', posZ: '', pmZ: '', trfZ: '', cashBsZ: ''
+                date: fecha,
+                zNumber: '',
+                bcvRate: day.bcv || '',
+                exempt: '',
+                taxable: '',
+                iva: '',
+                creditNotes: '',
+                usdReceived: '',
+                posZ: '',
+                pmZ: '',
+                trfZ: '',
+                cashBsZ: ''
             };
             if (editingZDate === fecha) cancelEditZRecord();
             saveState();
             recalculateReconciliation();
             scheduleAutoSaveReconcile(fecha);
             showToast('Reporte Z eliminado de la tabla', 'info');
+            if (window.lucide) lucide.createIcons();
         }
 
         function cancelEditBankRecord() {
@@ -2106,6 +2080,7 @@ function jsonOut(obj) {
             recalculateReconciliation();
             scheduleAutoSaveReconcile(fecha);
             showToast('Entrada Bancamiga eliminada de la tabla', 'info');
+            if (window.lucide) lucide.createIcons();
         }
 
         function renderBankRecordsTable() {
@@ -2121,7 +2096,8 @@ function jsonOut(obj) {
                     const gross = parseNum(item.gross);
                     const net = parseNum(item.net);
                     const comm = gross - net;
-                    const zLinked = Boolean(item.zDate && appState.days[item.zDate] && (parseNum(appState.days[item.zDate].zRecord?.taxable) || parseNum(appState.days[item.zDate].zRecord?.exempt) || parseNum(appState.days[item.zDate].zRecord?.posZ) || parseNum(appState.days[item.zDate].zRecord?.pmZ) || parseNum(appState.days[item.zDate].zRecord?.trfZ) || parseNum(appState.days[item.zDate].zRecord?.cashBsZ) || parseNum(appState.days[item.zDate].zRecord?.usdReceived)));
+                    const zObj = item.zDate && appState.days[item.zDate] ? appState.days[item.zDate].zRecord : null;
+                    const zLinked = Boolean(zObj && (parseNum(zObj.taxable) || parseNum(zObj.exempt) || parseNum(zObj.posZ) || parseNum(zObj.pmZ) || parseNum(zObj.trfZ) || parseNum(zObj.cashBsZ) || parseNum(zObj.usdReceived)));
 
                     const tr = document.createElement('tr');
                     tr.className = 'hover:bg-slate-50/80 transition';
@@ -2175,8 +2151,7 @@ function jsonOut(obj) {
             const liveIva = liveTaxable * 0.16;
             const liveUsdBs = liveUsdRec * liveBcv;
             const liveTotalZ = liveTaxable + liveExempt + liveIva - liveCredit + liveUsdBs;
-            const liveChargedBsOnly = livePosZ + livePmZ + liveTrfZ + liveCashBsZ;
-            const liveChargedSum = liveChargedBsOnly + liveUsdBs;
+            const liveChargedSum = livePosZ + livePmZ + liveTrfZ + liveCashBsZ + liveUsdBs;
             const hasFiscalBase = (liveTaxable + liveExempt + liveIva - liveCredit) > 0;
             const liveCajaDiff = hasFiscalBase
                 ? (liveTotalZ - liveChargedSum)
@@ -2225,8 +2200,8 @@ function jsonOut(obj) {
             let zPmSum = 0;
             let zTrfSum = 0;
             let zCashBsSum = 0;
-            let zUsdPhysicalSum = 0;
             let zUsdBsSum = 0;
+            let zUsdPhysicalSum = 0;
 
             let bankGrossAll = 0;
             let bankNetAll = 0;
@@ -2237,14 +2212,17 @@ function jsonOut(obj) {
                 'POS': 0,
                 'Pago Móvil': 0,
                 'Transferencia': 0,
-                'Efectivo Bs.': 0
+                'Efectivo Bs.': 0,
+                'Divisas': 0
             };
 
+            // Entradas en caja para el día activo
             let cajaPuntoDay = 0;
             let cajaPmDay = 0;
             let cajaEfBsDay = 0;
             let cajaEfUsdDay = 0;
             let cajaZelleDay = 0;
+            let cajaTotalUsdDay = 0;
             const activeBcv = parseNum(document.getElementById('header-bcv')?.value) || parseNum(currentDay.bcv);
 
             (currentDay.records || []).forEach(r => {
@@ -2253,6 +2231,7 @@ function jsonOut(obj) {
                 cajaEfBsDay += parseNum(r.efectivoBs);
                 cajaEfUsdDay += parseNum(r.efectivoUsd);
                 cajaZelleDay += parseNum(r.zelle);
+                cajaTotalUsdDay += calculateRecordTotalUsd(r, activeBcv);
             });
 
             const zTbody = document.getElementById('z-history-tbody');
@@ -2289,8 +2268,8 @@ function jsonOut(obj) {
                     zPmSum += pmZ;
                     zTrfSum += trfZ;
                     zCashBsSum += cashBsZ;
-                    zUsdPhysicalSum += usdRec;
                     zUsdBsSum += usdBs;
+                    zUsdPhysicalSum += usdRec;
 
                     if (zTbody) {
                         const tr = document.createElement('tr');
@@ -2310,7 +2289,7 @@ function jsonOut(obj) {
                             <td class="py-3 px-3.5 text-right whitespace-nowrap text-slate-700">${formatBs(trfZ)}</td>
                             <td class="py-3 px-3.5 text-right whitespace-nowrap text-slate-700">${formatBs(cashBsZ)}</td>
                             <td class="py-3 px-3.5 text-right whitespace-nowrap">
-                                <div class="font-bold text-emerald-700">$${usdRec.toFixed(2)} (Físico)</div>
+                                <div class="font-bold text-teal-700">$${usdRec.toFixed(2)}</div>
                                 <div class="text-[11px] text-slate-500">Bs. ${usdBs.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                             </td>
                             <td class="py-3 px-3.5 text-center whitespace-nowrap">
@@ -2380,12 +2359,17 @@ function jsonOut(obj) {
                 }
             }
 
+            // Estadística de canales sumando lo que entra en caja del día + Reporte Z
+            const cajaDivisasBsDay = activeBcv > 0 ? cajaEfUsdDay * activeBcv : 0;
+            const cajaZelleBsDay = activeBcv > 0 ? cajaZelleDay * activeBcv : 0;
+            const cajaTotalBsDay = cajaPuntoDay + cajaPmDay + cajaEfBsDay + cajaDivisasBsDay + cajaZelleBsDay;
+
             const channels = [
-                { key: 'POS', label: 'POS', zVal: zPosSum, bmVal: bankNetByChannel['POS'] || 0, isPhysicalUsd: false },
-                { key: 'Pago Móvil', label: 'Pago Móvil', zVal: zPmSum, bmVal: bankNetByChannel['Pago Móvil'] || 0, isPhysicalUsd: false },
-                { key: 'Transferencia', label: 'Transferencia', zVal: zTrfSum, bmVal: bankNetByChannel['Transferencia'] || 0, isPhysicalUsd: false },
-                { key: 'Efectivo Bs.', label: 'Efectivo Bs.', zVal: zCashBsSum, bmVal: bankNetByChannel['Efectivo Bs.'] || 0, isPhysicalUsd: false },
-                { key: 'Divisas', label: 'Divisas Físicas ($)', zVal: zUsdBsSum, bmVal: 0, isPhysicalUsd: true, usdAmt: zUsdPhysicalSum }
+                { key: 'POS', label: 'POS', zVal: zPosSum + cajaPuntoDay, bmVal: bankNetByChannel['POS'] || 0 },
+                { key: 'Pago Móvil', label: 'Pago Móvil', zVal: zPmSum + cajaPmDay, bmVal: bankNetByChannel['Pago Móvil'] || 0 },
+                { key: 'Transferencia', label: 'Transferencia', zVal: zTrfSum, bmVal: bankNetByChannel['Transferencia'] || 0 },
+                { key: 'Efectivo Bs.', label: 'Efectivo Bs.', zVal: zCashBsSum + cajaEfBsDay, bmVal: bankNetByChannel['Efectivo Bs.'] || 0 },
+                { key: 'Divisas', label: 'Divisas Físicas ($)', zVal: zUsdBsSum + cajaDivisasBsDay, bmVal: 0 }
             ];
 
             const maxBarVal = Math.max(1000, ...channels.flatMap(c => [c.zVal, c.bmVal]));
@@ -2414,8 +2398,8 @@ function jsonOut(obj) {
                                 return `
                                     <div class="relative z-10 flex flex-col items-center gap-1.5">
                                         <div class="flex items-end gap-1.5 h-44">
-                                            <div class="w-6 sm:w-7 rounded-t-md bg-[#091326] transition-all duration-300" style="height:${hZ}%" title="Reporte Z: ${formatBs(ch.zVal)}"></div>
-                                            <div class="w-6 sm:w-7 rounded-t-md bg-[#069c82] transition-all duration-300" style="height:${hBm}%" title="${ch.isPhysicalUsd ? 'No entra por banco (efectivo físico)' : 'Bancamiga Neto: ' + formatBs(ch.bmVal)}"></div>
+                                            <div class="w-6 sm:w-7 rounded-t-md bg-[#091326] transition-all duration-300" style="height:${hZ}%" title="Total Caja + Z: ${formatBs(ch.zVal)}"></div>
+                                            <div class="w-6 sm:w-7 rounded-t-md bg-[#069c82] transition-all duration-300" style="height:${hBm}%" title="Bancamiga Neto: ${formatBs(ch.bmVal)}"></div>
                                         </div>
                                     </div>
                                 `;
@@ -2424,7 +2408,7 @@ function jsonOut(obj) {
                     </div>
                     <div class="min-w-[540px] flex gap-4 pl-14 pr-4 pt-2">
                         <div class="flex-1 flex items-center justify-around text-xs font-semibold text-slate-700">
-                            ${channels.map(ch => `<span class="text-center w-28">${escapeHtml(ch.label)}</span>`).join('')}
+                            ${channels.map(ch => `<span class="text-center w-24">${escapeHtml(ch.label)}</span>`).join('')}
                         </div>
                     </div>
                 `;
@@ -2433,22 +2417,12 @@ function jsonOut(obj) {
             const cardsEl = document.getElementById('channel-summary-cards');
             if (cardsEl) {
                 cardsEl.innerHTML = channels.map(ch => {
-                    if (ch.isPhysicalUsd) {
-                        return `
-                            <div class="bg-white rounded-xl border border-slate-200/90 p-3.5 space-y-1">
-                                <div class="text-xs font-extrabold text-slate-900">${escapeHtml(ch.label)}</div>
-                                <div class="text-xs text-slate-600 flex justify-between"><span>Z:</span><span class="font-bold text-slate-900">${formatBs(ch.zVal).replace('Bs. ', '')}</span></div>
-                                <div class="text-xs text-slate-600 flex justify-between"><span>Físico $:</span><span class="font-bold text-emerald-700">$${(ch.usdAmt || 0).toFixed(2)}</span></div>
-                                <div class="text-[11px] font-semibold text-slate-500 pt-0.5">Efectivo en caja (no banco)</div>
-                            </div>
-                        `;
-                    }
                     const dif = ch.zVal - ch.bmVal;
                     const difColor = Math.abs(dif) <= 0.5 ? 'text-emerald-600' : 'text-rose-600';
                     return `
                         <div class="bg-white rounded-xl border border-slate-200/90 p-3.5 space-y-1">
                             <div class="text-xs font-extrabold text-slate-900">${escapeHtml(ch.label)}</div>
-                            <div class="text-xs text-slate-600 flex justify-between"><span>Z:</span><span class="font-bold text-slate-900">${formatBs(ch.zVal).replace('Bs. ', '')}</span></div>
+                            <div class="text-xs text-slate-600 flex justify-between"><span>Caja + Z:</span><span class="font-bold text-slate-900">${formatBs(ch.zVal).replace('Bs. ', '')}</span></div>
                             <div class="text-xs text-slate-600 flex justify-between"><span>BM:</span><span class="font-bold text-teal-600">${formatBs(ch.bmVal).replace('Bs. ', '')}</span></div>
                             <div class="text-xs font-bold ${difColor} pt-0.5">Dif: ${formatBs(dif).replace('Bs. ', '')}</div>
                         </div>
@@ -2456,11 +2430,7 @@ function jsonOut(obj) {
                 }).join('');
             }
 
-            const cajaDivisasBsDay = activeBcv > 0 ? cajaEfUsdDay * activeBcv : 0;
-            const cajaZelleBsDay = activeBcv > 0 ? cajaZelleDay * activeBcv : 0;
-            const cajaTotalBsDay = cajaPuntoDay + cajaPmDay + cajaEfBsDay + cajaDivisasBsDay + cajaZelleBsDay;
-
-            setText('caja-vs-z-badge', `Caja (${formatDateShort(appState.currentFecha)}): ${formatBs(cajaTotalBsDay)}`);
+            setText('caja-vs-z-badge', `Entrado en Caja (${formatDateShort(appState.currentFecha)}): ${formatBs(cajaTotalBsDay)} (${formatUsd(cajaTotalUsdDay)})`);
 
             const cajaGrid = document.getElementById('caja-vs-reconcile-grid');
             if (cajaGrid) {
@@ -2468,7 +2438,8 @@ function jsonOut(obj) {
                     { label: 'POS / Punto (Caja vs Z)', cajaVal: cajaPuntoDay, zVal: zPosSum, sub: '' },
                     { label: 'Pago Móvil (Caja vs Z)', cajaVal: cajaPmDay, zVal: zPmSum, sub: '' },
                     { label: 'Efectivo Bs. (Caja vs Z)', cajaVal: cajaEfBsDay, zVal: zCashBsSum, sub: '' },
-                    { label: 'Efectivo $ Físico en Caja vs Z', cajaVal: cajaDivisasBsDay, zVal: zUsdBsSum, sub: `Físico caja: $${cajaEfUsdDay.toFixed(2)} | Z: $${zUsdPhysicalSum.toFixed(2)}` }
+                    { label: 'Divisas Físicas $ (Caja vs Z)', cajaVal: cajaDivisasBsDay, zVal: zUsdBsSum, sub: `Físico caja: $${cajaEfUsdDay.toFixed(2)} | Z: $${zUsdPhysicalSum.toFixed(2)}` },
+                    { label: 'Zelle / Binance en Caja ($)', cajaVal: cajaZelleBsDay, zVal: 0, sub: `Zelle/Binance: $${cajaZelleDay.toFixed(2)}` }
                 ];
                 cajaGrid.innerHTML = items.map(it => {
                     const diff = it.cajaVal - it.zVal;
@@ -2476,7 +2447,7 @@ function jsonOut(obj) {
                     return `
                         <div class="bg-white rounded-xl border border-slate-200 p-3 space-y-1">
                             <div class="font-bold text-slate-800">${escapeHtml(it.label)}</div>
-                            <div class="flex justify-between text-slate-600"><span>Caja:</span><span class="font-bold text-slate-900">${formatBs(it.cajaVal)}</span></div>
+                            <div class="flex justify-between text-slate-600"><span>Entrado Caja:</span><span class="font-bold text-slate-900">${formatBs(it.cajaVal)}</span></div>
                             <div class="flex justify-between text-slate-600"><span>Reporte Z:</span><span class="font-bold text-slate-900">${formatBs(it.zVal)}</span></div>
                             ${it.sub ? `<div class="text-[10px] text-emerald-700 font-semibold">${escapeHtml(it.sub)}</div>` : ''}
                             <div class="flex justify-between ${cls} font-bold pt-0.5 border-t border-slate-100"><span>Dif.:</span><span>${formatBs(diff)}</span></div>
@@ -2560,6 +2531,8 @@ function jsonOut(obj) {
                     ? 'font-extrabold text-emerald-700'
                     : 'font-extrabold text-rose-600';
             }
+
+            if (window.lucide) lucide.createIcons();
         }
 
         function scheduleAutoSaveReconcile(targetFecha) {
@@ -2659,7 +2632,7 @@ function jsonOut(obj) {
         }
 
         function exportReconcileCSV() {
-            const rows = [['FECHA_Z', 'N_REPORTE_Z', 'TOTAL_Z', 'POS_Z', 'PAGO_MOVIL_Z', 'TRANSF_Z', 'EFECTIVO_BS_Z', 'DIVISAS_FISICAS_USD', 'DIVISAS_FISICAS_BS']];
+            const rows = [['FECHA_Z', 'N_REPORTE_Z', 'TOTAL_Z', 'POS_Z', 'PAGO_MOVIL_Z', 'TRANSF_Z', 'EFECTIVO_BS_Z', 'DIVISAS_BS']];
             Object.keys(appState.days).sort().forEach(dKey => {
                 const dObj = getDayData(dKey);
                 const zr = dObj.zRecord || {};
@@ -2668,15 +2641,14 @@ function jsonOut(obj) {
                 const iva = taxable * 0.16;
                 const creditNotes = parseNum(zr.creditNotes);
                 const bcvRate = parseNum(zr.bcvRate) || parseNum(dObj.bcv);
-                const usdRec = parseNum(zr.usdReceived);
-                const usdBs = usdRec * bcvRate;
+                const usdBs = parseNum(zr.usdReceived) * bcvRate;
                 const posZ = parseNum(zr.posZ);
                 const pmZ = parseNum(zr.pmZ);
                 const trfZ = parseNum(zr.trfZ);
                 const cashBsZ = parseNum(zr.cashBsZ);
                 const totalZ = taxable + exempt + iva - creditNotes + usdBs;
                 if ((zr.zNumber && zr.zNumber.trim()) || totalZ > 0) {
-                    rows.push([dKey, zr.zNumber || '', totalZ.toFixed(2), posZ.toFixed(2), pmZ.toFixed(2), trfZ.toFixed(2), cashBsZ.toFixed(2), usdRec.toFixed(2), usdBs.toFixed(2)]);
+                    rows.push([dKey, zr.zNumber || '', totalZ.toFixed(2), posZ.toFixed(2), pmZ.toFixed(2), trfZ.toFixed(2), cashBsZ.toFixed(2), usdBs.toFixed(2)]);
                 }
             });
             const csv = rows.map(r => r.join(',')).join('\n');
