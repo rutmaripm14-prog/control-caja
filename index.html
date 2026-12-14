@@ -72,12 +72,15 @@
 
         <!-- SECCIÓN 1: ENCABEZADO DE JORNADA (Idéntico a la fila superior de la imagen) -->
         <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-            <div class="bg-slate-50 border-b border-slate-200 px-5 py-3 flex items-center justify-between">
+            <div class="bg-slate-50 border-b border-slate-200 px-5 py-3 flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
                     <i data-lucide="calendar-check" class="w-4 h-4 text-emerald-600"></i>
-                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600">Datos de Jornada y Tasa del Día</h2>
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600">Jornada Independiente por Fecha (Pestaña en Sheets)</h2>
                 </div>
-                <span class="text-xs text-slate-400">Se guarda automáticamente en este dispositivo</span>
+                <button type="button" onclick="saveHeaderToSheets()" id="btn-save-header" class="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm transition active:scale-95">
+                    <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                    <span>Guardar Tasa y Fondo del Día</span>
+                </button>
             </div>
             
             <div class="p-5 grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -393,30 +396,25 @@
                     <h4 class="text-sm font-bold text-slate-900">¿Cómo obtener tu URL en 3 pasos rápidos?</h4>
                     
                     <ol class="text-xs text-slate-600 space-y-2.5 list-decimal pl-4">
-                        <li>
-                            Abre tu hoja de cálculo en <strong>Google Sheets</strong>. En el menú superior ve a <span class="font-semibold text-slate-800">Extensiones &gt; Apps Script</span>.
-                        </li>
-                        <li>
-                            Borra cualquier código que aparezca, <strong>copia y pega el siguiente código</strong> exactamente como está y haz clic en el ícono de guardar (💾):
-                        </li>
-                    </ol>
+<pre id="apps-script-code" class="leading-relaxed text-emerald-300 pt-4 sm:pt-0">function obtenerHojaPorFecha(ss, fecha) {
+  var nombreHoja = (fecha && String(fecha).trim() !== "") ? String(fecha).trim() : "General";
+  var sheet = ss.getSheetByName(nombreHoja);
+  if (!sheet) {
+    sheet = ss.insertSheet(nombreHoja);
+  }
+  return sheet;
+}
 
-                    <!-- Bloque de Código Apps Script -->
-                    <div class="relative bg-slate-900 rounded-xl p-4 text-slate-100 font-mono text-xs overflow-x-auto">
-                        <button onclick="copyAppsScriptCode()" class="absolute top-3 right-3 bg-slate-700 hover:bg-slate-600 text-white px-2.5 py-1 rounded-lg text-[11px] font-sans font-semibold flex items-center gap-1 transition">
-                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                            <span>Copiar Código</span>
-                        </button>
-<pre id="apps-script-code" class="leading-relaxed text-emerald-300 pt-4 sm:pt-0">function doGet(e) {
+function doGet(e) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getSheets()[0];
 
-  // 1. Guardar registro vía GET (Evita bloqueos de redirección POST en móviles/GitHub Pages)
+  // 1. Guardar registro o cabecera en la pestaña de la fecha correspondiente
   if (e && e.parameter && e.parameter.action === "save" && e.parameter.payload) {
     try {
       var data = JSON.parse(e.parameter.payload);
+      var sheet = obtenerHojaPorFecha(ss, data.fecha);
       escribirEnHoja(sheet, data);
-      return ContentService.createTextOutput(JSON.stringify({ "status": "ok" }))
+      return ContentService.createTextOutput(JSON.stringify({ "status": "ok", "hoja": sheet.getName() }))
         .setMimeType(ContentService.MimeType.JSON);
     } catch (err) {
       return ContentService.createTextOutput(JSON.stringify({ "status": "error", "message": err.toString() }))
@@ -424,11 +422,13 @@
     }
   }
 
-  // 2. Leer datos actuales de la hoja para sincronizar PC y Teléfono
+  // 2. Leer datos de la pestaña de la fecha consultada
   if (e && e.parameter && e.parameter.action === "read") {
-    var lastRow = sheet.getLastRow();
-    if (lastRow === 0) {
-      return ContentService.createTextOutput(JSON.stringify({ status: "ok", empty: true }))
+    var fechaConsulta = e.parameter.fecha || "";
+    var sheet = fechaConsulta ? ss.getSheetByName(fechaConsulta) : ss.getSheets()[0];
+    
+    if (!sheet || sheet.getLastRow() === 0) {
+      return ContentService.createTextOutput(JSON.stringify({ status: "ok", empty: true, fecha: fechaConsulta }))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
@@ -438,13 +438,14 @@
     var h1 = sheet.getRange("H1").getValue();
 
     var registros = [];
+    var lastRow = sheet.getLastRow();
     if (lastRow >= 4) {
       var values = sheet.getRange(4, 1, lastRow - 3, 8).getValues();
       for (var i = 0; i < values.length; i++) {
         var row = values[i];
         if (row[0] !== "" || row[1] !== "" || row[2] !== "" || row[4] !== "" || row[5] !== "" || row[7] !== "") {
           registros.push({
-            id: "sheet_" + (i + 4),
+            id: "sheet_" + fechaConsulta + "_" + (i + 4),
             factura: String(row[0]),
             efectivoUsd: Number(row[1] || 0),
             zelle: Number(row[2] || 0),
@@ -461,7 +462,7 @@
 
     return ContentService.createTextOutput(JSON.stringify({
       status: "ok",
-      fecha: b1,
+      fecha: b1 || fechaConsulta,
       bcv: d1,
       cajaInicialUsd: f1,
       cajaInicialBs: h1,
@@ -469,7 +470,7 @@
     })).setMimeType(ContentService.MimeType.JSON);
   }
 
-  return ContentService.createTextOutput("✅ Conexión exitosa: Servidor de Control de Caja Diaria activo.")
+  return ContentService.createTextOutput("✅ Conexión exitosa: Servidor de Control de Caja Diaria (Multi-Fecha) activo.")
     .setMimeType(ContentService.MimeType.TEXT);
 }
 
@@ -485,8 +486,8 @@ function doPost(e) {
         .setMimeType(ContentService.MimeType.TEXT);
     }
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheets()[0];
     var data = JSON.parse(rawData);
+    var sheet = obtenerHojaPorFecha(ss, data.fecha);
     escribirEnHoja(sheet, data);
     return ContentService.createTextOutput(JSON.stringify({ "status": "ok" }))
       .setMimeType(ContentService.MimeType.JSON);
@@ -498,12 +499,14 @@ function doPost(e) {
 
 function escribirEnHoja(sheet, data) {
   if (sheet.getLastRow() === 0) {
-    sheet.appendRow(["FECHA", data.fecha, "BCV", data.bcv, "CAJA INICIAL $", Number(data.cajaInicialUsd || 0), "CAJA INICIAL BS", Number(data.cajaInicialBs || 0)]);
+    sheet.appendRow(["FECHA", data.fecha, "BCV", Number(data.bcv || 0), "CAJA INICIAL $", Number(data.cajaInicialUsd || 0), "CAJA INICIAL BS", Number(data.cajaInicialBs || 0)]);
     sheet.appendRow(["", "", "", "", "", "", "", ""]);
     sheet.appendRow(["FACTURA", "EFECTIVO $", "ZELLE / BINANCE", "REF. ZELLE/BINANCE", "PUNTO", "PAGO MOVIL", "REF. PAGO MOVIL", "EFECTIVO BS"]);
   } else {
+    sheet.getRange("A1").setValue("FECHA");
     sheet.getRange("B1").setValue(data.fecha);
-    sheet.getRange("D1").setValue(data.bcv);
+    sheet.getRange("C1").setValue("BCV");
+    sheet.getRange("D1").setValue(Number(data.bcv || 0));
     sheet.getRange("E1").setValue("CAJA INICIAL $");
     sheet.getRange("F1").setValue(Number(data.cajaInicialUsd || 0));
     sheet.getRange("G1").setValue("CAJA INICIAL BS");
@@ -570,19 +573,29 @@ function escribirEnHoja(sheet, data) {
 
     <!-- LÓGICA JAVASCRIPT -->
     <script>
-        // Estado principal de la aplicación
+        // Estado principal con almacenamiento independiente por fecha (days[YYYY-MM-DD])
         let appState = {
-            fecha: new Date().toISOString().split('T')[0],
-            bcv: '',
-            cajaInicialUsd: '',
-            cajaInicialBs: '',
+            currentFecha: new Date().toISOString().split('T')[0],
             webhookUrl: '',
-            records: []
+            days: {}
         };
 
-        // Cargar datos guardados en localStorage al iniciar y sincronizar desde Google Sheets
+        // Obtener o inicializar los datos propios de una fecha específica
+        function getDayData(fecha) {
+            if (!appState.days[fecha]) {
+                appState.days[fecha] = {
+                    bcv: '',
+                    cajaInicialUsd: '',
+                    cajaInicialBs: '',
+                    records: []
+                };
+            }
+            return appState.days[fecha];
+        }
+
+        // Cargar datos guardados en localStorage al iniciar y sincronizar la fecha actual
         async function loadState() {
-            const saved = localStorage.getItem('control_caja_state_v1');
+            const saved = localStorage.getItem('control_caja_multiday_v1');
             if (saved) {
                 try {
                     const parsed = JSON.parse(saved);
@@ -592,24 +605,32 @@ function escribirEnHoja(sheet, data) {
                 }
             }
 
-            // Sincronizar inputs con el estado
-            document.getElementById('header-fecha').value = appState.fecha;
-            document.getElementById('header-bcv').value = appState.bcv;
-            document.getElementById('header-caja-usd').value = appState.cajaInicialUsd;
-            document.getElementById('header-caja-bs').value = appState.cajaInicialBs;
-            document.getElementById('sheets-webhook-url').value = appState.webhookUrl;
+            // Siempre iniciar en la fecha de hoy o la última seleccionada
+            if (!appState.currentFecha) {
+                appState.currentFecha = new Date().toISOString().split('T')[0];
+            }
 
+            document.getElementById('sheets-webhook-url').value = appState.webhookUrl || '';
+            applyDayToUI(appState.currentFecha);
             updateConnectionBadge();
-            renderTable();
-            updateLivePreview();
 
-            // Si hay URL conectada, descargar automáticamente los datos compartidos desde Google Sheets
             if (appState.webhookUrl) {
                 await fetchFromGoogleSheets(true);
             }
         }
 
-        // Descargar datos desde Google Sheets para ver lo mismo en PC y Teléfono
+        // Reflejar en pantalla la fecha, tasa, fondo inicial y registros del día seleccionado
+        function applyDayToUI(fecha) {
+            const day = getDayData(fecha);
+            document.getElementById('header-fecha').value = fecha;
+            document.getElementById('header-bcv').value = day.bcv;
+            document.getElementById('header-caja-usd').value = day.cajaInicialUsd;
+            document.getElementById('header-caja-bs').value = day.cajaInicialBs;
+            renderTable();
+            updateLivePreview();
+        }
+
+        // Descargar datos de la fecha seleccionada desde Google Sheets
         async function fetchFromGoogleSheets(silent = false) {
             if (!appState.webhookUrl) {
                 if (!silent) {
@@ -619,47 +640,89 @@ function escribirEnHoja(sheet, data) {
                 return;
             }
 
+            const targetFecha = appState.currentFecha;
             const btn = document.getElementById('btn-fetch-sheets');
             if (btn) btn.classList.add('animate-pulse');
 
             try {
                 const separator = appState.webhookUrl.includes('?') ? '&' : '?';
-                const response = await fetch(`${appState.webhookUrl}${separator}action=read&t=${Date.now()}`);
+                const response = await fetch(`${appState.webhookUrl}${separator}action=read&fecha=${encodeURIComponent(targetFecha)}&t=${Date.now()}`);
                 const data = await response.json();
 
-                if (data && data.status === 'ok' && !data.empty) {
-                    if (data.fecha) appState.fecha = data.fecha;
-                    if (data.bcv !== undefined && data.bcv !== '') appState.bcv = data.bcv;
-                    if (data.cajaInicialUsd !== undefined && data.cajaInicialUsd !== '') appState.cajaInicialUsd = data.cajaInicialUsd;
-                    if (data.cajaInicialBs !== undefined && data.cajaInicialBs !== '') appState.cajaInicialBs = data.cajaInicialBs;
+                if (data && data.status === 'ok') {
+                    const day = getDayData(targetFecha);
+                    if (!data.empty) {
+                        if (data.bcv !== undefined && data.bcv !== '') day.bcv = data.bcv;
+                        if (data.cajaInicialUsd !== undefined && data.cajaInicialUsd !== '') day.cajaInicialUsd = data.cajaInicialUsd;
+                        if (data.cajaInicialBs !== undefined && data.cajaInicialBs !== '') day.cajaInicialBs = data.cajaInicialBs;
 
-                    // Mantener cualquier registro local que aún no se haya subido y unirlo con los de Sheets
-                    const localUnsynced = appState.records.filter(r => !r.synced);
-                    appState.records = [...(data.registros || []), ...localUnsynced];
-
-                    document.getElementById('header-fecha').value = appState.fecha;
-                    document.getElementById('header-bcv').value = appState.bcv;
-                    document.getElementById('header-caja-usd').value = appState.cajaInicialUsd;
-                    document.getElementById('header-caja-bs').value = appState.cajaInicialBs;
-
-                    saveState();
-                    renderTable();
-                    updateLivePreview();
-                    if (!silent) showToast("Datos sincronizados desde Google Sheets", "success");
-                } else if (!silent) {
-                    showToast("La hoja de cálculo está vacía", "info");
+                        const localUnsynced = day.records.filter(r => !r.synced);
+                        day.records = [...(data.registros || []), ...localUnsynced];
+                        saveState();
+                        applyDayToUI(targetFecha);
+                        if (!silent) showToast(`Jornada ${targetFecha} sincronizada desde Sheets`, "success");
+                    } else {
+                        saveState();
+                        applyDayToUI(targetFecha);
+                        if (!silent) showToast(`Jornada nueva para el ${targetFecha}`, "info");
+                    }
                 }
             } catch (err) {
                 console.error("Error leyendo de Google Sheets:", err);
-                if (!silent) showToast("Actualiza el código en Apps Script (Nueva versión) para leer datos", "warning");
+                if (!silent) showToast("Actualiza el código en Apps Script (Nueva versión) para leer por fecha", "warning");
             } finally {
                 if (btn) btn.classList.remove('animate-pulse');
             }
         }
 
+        // Guardar tasa y fondo inicial de la fecha actual directamente en Google Sheets
+        async function saveHeaderToSheets() {
+            if (!appState.webhookUrl) {
+                showToast("Conecta primero tu URL de Google Sheets", "warning");
+                openConfigModal();
+                return;
+            }
+
+            const btn = document.getElementById('btn-save-header');
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>Guardando...</span>`;
+            lucide.createIcons();
+
+            const fecha = appState.currentFecha;
+            const day = getDayData(fecha);
+
+            const payload = {
+                fecha: fecha,
+                bcv: day.bcv || 0,
+                cajaInicialUsd: parseFloat(day.cajaInicialUsd) || 0,
+                cajaInicialBs: parseFloat(day.cajaInicialBs) || 0,
+                registros: []
+            };
+
+            try {
+                const separator = appState.webhookUrl.includes('?') ? '&' : '?';
+                const targetUrl = `${appState.webhookUrl}${separator}action=save&payload=${encodeURIComponent(JSON.stringify(payload))}&t=${Date.now()}`;
+                const response = await fetch(targetUrl);
+                const result = await response.json();
+
+                if (result && result.status === 'ok') {
+                    showToast(`✅ Tasa y fondo del ${fecha} guardados en su pestaña de Sheets`, "success");
+                } else {
+                    throw new Error(result.message || "Error al guardar cabecera");
+                }
+            } catch (e) {
+                showToast("No se pudo guardar la cabecera. Verifica la 'Nueva versión' en Apps Script.", "error");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+                lucide.createIcons();
+            }
+        }
+
         // Guardar estado en localStorage
         function saveState() {
-            localStorage.setItem('control_caja_state_v1', JSON.stringify(appState));
+            localStorage.setItem('control_caja_multiday_v1', JSON.stringify(appState));
         }
 
         // Alternar signo positivo/negativo en inputs numéricos (ideal para móviles)
@@ -678,27 +741,37 @@ function escribirEnHoja(sheet, data) {
             updateLivePreview();
         }
 
-        // Listeners para cabecera de jornada
-        document.getElementById('header-fecha').addEventListener('change', (e) => {
-            appState.fecha = e.target.value;
+        // Al cambiar la FECHA: cargar inmediatamente la tasa, fondo inicial y registros propios de ese día
+        document.getElementById('header-fecha').addEventListener('change', async (e) => {
+            const nuevaFecha = e.target.value;
+            if (!nuevaFecha) return;
+            appState.currentFecha = nuevaFecha;
             saveState();
+            applyDayToUI(nuevaFecha);
+
+            if (appState.webhookUrl) {
+                await fetchFromGoogleSheets(false);
+            }
         });
 
         document.getElementById('header-bcv').addEventListener('input', (e) => {
-            appState.bcv = e.target.value;
+            const day = getDayData(appState.currentFecha);
+            day.bcv = e.target.value;
             saveState();
             updateLivePreview();
             renderTable();
         });
 
         document.getElementById('header-caja-usd').addEventListener('input', (e) => {
-            appState.cajaInicialUsd = e.target.value;
+            const day = getDayData(appState.currentFecha);
+            day.cajaInicialUsd = e.target.value;
             saveState();
             renderTable();
         });
 
         document.getElementById('header-caja-bs').addEventListener('input', (e) => {
-            appState.cajaInicialBs = e.target.value;
+            const day = getDayData(appState.currentFecha);
+            day.cajaInicialBs = e.target.value;
             saveState();
             renderTable();
         });
@@ -716,7 +789,6 @@ function escribirEnHoja(sheet, data) {
             const pagoMovil = parseFloat(document.getElementById('input-pagomovil').value) || 0;
             const efBs = parseFloat(document.getElementById('input-efectivo-bs').value) || 0;
 
-            // Resaltar en rojo los campos con saldo negativo
             ['input-efectivo-usd', 'input-zelle', 'input-punto', 'input-pagomovil', 'input-efectivo-bs'].forEach(id => {
                 const el = document.getElementById(id);
                 const v = parseFloat(el.value);
@@ -745,7 +817,7 @@ function escribirEnHoja(sheet, data) {
             prevBsEl.className = `text-lg font-extrabold ${totalEquivBs < 0 ? 'text-rose-600' : 'text-slate-700'}`;
         }
 
-        // Registrar nuevo movimiento
+        // Registrar nuevo movimiento en la jornada de la fecha seleccionada
         document.getElementById('entry-form').addEventListener('submit', async (e) => {
             e.preventDefault();
 
@@ -781,12 +853,12 @@ function escribirEnHoja(sheet, data) {
                 synced: false
             };
 
-            appState.records.push(newRecord);
+            const day = getDayData(appState.currentFecha);
+            day.records.push(newRecord);
             saveState();
             renderTable();
             clearForm();
 
-            // Guardado automático inmediato siempre que esté conectada la URL
             if (appState.webhookUrl) {
                 await sendRecordsToSheets([newRecord]);
             } else {
@@ -800,20 +872,22 @@ function escribirEnHoja(sheet, data) {
             document.getElementById('input-factura').focus();
         }
 
-        // Renderizar tabla y actualizar KPIs y Arqueo de Caja
+        // Renderizar tabla y actualizar KPIs y Arqueo de Caja del día seleccionado
         function renderTable() {
             const tbody = document.getElementById('records-tbody');
             const tfoot = document.getElementById('records-tfoot');
             const emptyState = document.getElementById('empty-state');
-            const bcv = parseFloat(appState.bcv) || 0;
-            const initUsd = parseFloat(appState.cajaInicialUsd) || 0;
-            const initBs = parseFloat(appState.cajaInicialBs) || 0;
+            const day = getDayData(appState.currentFecha);
 
-            document.getElementById('records-count').textContent = appState.records.length;
+            const bcv = parseFloat(day.bcv) || 0;
+            const initUsd = parseFloat(day.cajaInicialUsd) || 0;
+            const initBs = parseFloat(day.cajaInicialBs) || 0;
+
+            document.getElementById('records-count').textContent = day.records.length;
 
             let sumEfUsd = 0, sumZelle = 0, sumPunto = 0, sumPagoMovil = 0, sumEfBs = 0, sumTotalUsd = 0;
 
-            if (appState.records.length === 0) {
+            if (day.records.length === 0) {
                 tbody.innerHTML = '';
                 tfoot.classList.add('hidden');
                 emptyState.classList.remove('hidden');
@@ -821,7 +895,7 @@ function escribirEnHoja(sheet, data) {
                 emptyState.classList.add('hidden');
                 tfoot.classList.remove('hidden');
 
-                tbody.innerHTML = appState.records.map(r => {
+                tbody.innerHTML = day.records.map(r => {
                     sumEfUsd += r.efectivoUsd;
                     sumZelle += r.zelle;
                     sumPunto += r.punto;
@@ -873,7 +947,7 @@ function escribirEnHoja(sheet, data) {
                 }).join('');
             }
 
-            // Cálculos de Arqueo Final en Caja (Fondo Inicial + Movimientos Netos)
+            // Cálculos de Arqueo Final en Caja (Fondo Inicial + Movimientos Netos del día)
             const finalCajaUsd = initUsd + sumEfUsd;
             const finalCajaBs = initBs + sumEfBs;
             const granTotalBs = bcv > 0 ? sumTotalUsd * bcv : (sumPunto + sumPagoMovil + sumEfBs);
@@ -926,7 +1000,7 @@ function escribirEnHoja(sheet, data) {
             lucide.createIcons();
         }
 
-        // Sincronizar todos los registros pendientes hacia Google Sheets
+        // Sincronizar todos los registros pendientes de la fecha actual hacia Google Sheets
         async function syncAllToGoogleSheets() {
             if (!appState.webhookUrl) {
                 showToast("Configura primero la URL de Google Sheets", "warning");
@@ -934,15 +1008,17 @@ function escribirEnHoja(sheet, data) {
                 return;
             }
 
-            const pending = appState.records.filter(r => !r.synced);
+            const day = getDayData(appState.currentFecha);
+            const pending = day.records.filter(r => !r.synced);
             if (pending.length === 0) {
-                showToast("Todos los registros ya están guardados en Google Sheets", "info");
+                await saveHeaderToSheets();
                 return;
             }
 
             await sendRecordsToSheets(pending);
         }
-        // Enviar lote de registros mediante GET directo (100% compatible con redirecciones de Google Apps Script en PC y móvil)
+
+        // Enviar lote de registros mediante GET directo a la pestaña de la fecha seleccionada
         async function sendRecordsToSheets(recordsToSend) {
             const btn = document.getElementById('btn-sync-all');
             const originalHtml = btn.innerHTML;
@@ -950,11 +1026,14 @@ function escribirEnHoja(sheet, data) {
             btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Guardando en Sheets...</span>`;
             lucide.createIcons();
 
+            const fecha = appState.currentFecha;
+            const day = getDayData(fecha);
+
             const payload = {
-                fecha: appState.fecha,
-                bcv: appState.bcv || 0,
-                cajaInicialUsd: parseFloat(appState.cajaInicialUsd) || 0,
-                cajaInicialBs: parseFloat(appState.cajaInicialBs) || 0,
+                fecha: fecha,
+                bcv: day.bcv || 0,
+                cajaInicialUsd: parseFloat(day.cajaInicialUsd) || 0,
+                cajaInicialBs: parseFloat(day.cajaInicialBs) || 0,
                 registros: recordsToSend
             };
 
@@ -967,12 +1046,12 @@ function escribirEnHoja(sheet, data) {
 
                 if (result && result.status === 'ok') {
                     const sentIds = new Set(recordsToSend.map(r => r.id));
-                    appState.records = appState.records.map(r => 
+                    day.records = day.records.map(r => 
                         sentIds.has(r.id) ? { ...r, synced: true } : r
                     );
                     saveState();
                     renderTable();
-                    showToast(`✅ ${recordsToSend.length} registro(s) guardados en Google Sheets`, "success");
+                    showToast(`✅ Guardado en la pestaña "${fecha}" de Google Sheets`, "success");
                 } else {
                     throw new Error(result.message || "Respuesta inesperada de Google Sheets");
                 }
@@ -986,7 +1065,7 @@ function escribirEnHoja(sheet, data) {
             }
         }
 
-        // Probar conexión enviando una fila de verificación
+        // Probar conexión enviando una fila de verificación a la pestaña de la fecha actual
         async function testGoogleSheetsConnection() {
             const urlInput = document.getElementById('sheets-webhook-url').value.trim();
             if (!urlInput || !urlInput.startsWith('https://script.google.com/')) {
@@ -1001,11 +1080,14 @@ function escribirEnHoja(sheet, data) {
             btn.disabled = true;
             btn.textContent = "Probando...";
 
+            const fecha = appState.currentFecha;
+            const day = getDayData(fecha);
+
             const testPayload = {
-                fecha: appState.fecha,
-                bcv: appState.bcv || 0,
-                cajaInicialUsd: parseFloat(appState.cajaInicialUsd) || 0,
-                cajaInicialBs: parseFloat(appState.cajaInicialBs) || 0,
+                fecha: fecha,
+                bcv: day.bcv || 0,
+                cajaInicialUsd: parseFloat(day.cajaInicialUsd) || 0,
+                cajaInicialBs: parseFloat(day.cajaInicialBs) || 0,
                 registros: [{
                     factura: "PRUEBA-CONEXION",
                     efectivoUsd: 0,
@@ -1025,7 +1107,7 @@ function escribirEnHoja(sheet, data) {
                 const result = await response.json();
 
                 if (result && result.status === 'ok') {
-                    showToast("✅ ¡Conexión perfecta! Revisa 'PRUEBA-CONEXION' en tu Google Sheets", "success");
+                    showToast(`✅ ¡Conexión perfecta! Revisa la pestaña "${fecha}" en tu Google Sheets`, "success");
                 } else {
                     showToast("Error en el script: " + (result.message || "Verifica permisos"), "error");
                 }
@@ -1037,15 +1119,15 @@ function escribirEnHoja(sheet, data) {
             }
         }
 
-        // Copiar al portapapeles en formato tabulado (TSV) para pegar directo en Google Sheets (Ctrl+V)
+        // Copiar al portapapeles las filas del día seleccionado
         function copyForGoogleSheets() {
-            if (appState.records.length === 0) {
-                showToast("No hay registros para copiar", "warning");
+            const day = getDayData(appState.currentFecha);
+            if (day.records.length === 0) {
+                showToast("No hay registros en esta fecha para copiar", "warning");
                 return;
             }
 
-            // Generar filas separadas por tabulador (\t) incluyendo las referencias
-            const lines = appState.records.map(r => 
+            const lines = day.records.map(r => 
                 [
                     r.factura, 
                     r.efectivoUsd, 
@@ -1059,7 +1141,6 @@ function escribirEnHoja(sheet, data) {
             );
             const tsvText = lines.join('\n');
 
-            // Usar textarea temporal + execCommand('copy') para compatibilidad total
             const textArea = document.createElement("textarea");
             textArea.value = tsvText;
             textArea.style.position = "fixed";
@@ -1075,75 +1156,32 @@ function escribirEnHoja(sheet, data) {
             document.body.removeChild(textArea);
         }
 
-        // Eliminar un registro individual
+        // Eliminar un registro individual del día seleccionado
         function deleteRecord(id) {
-            appState.records = appState.records.filter(r => r.id !== id);
+            const day = getDayData(appState.currentFecha);
+            day.records = day.records.filter(r => r.id !== id);
             saveState();
             renderTable();
             showToast("Registro eliminado", "info");
         }
-
-        // Guardar URL del Webhook de Google Apps Script
-        function saveWebhookUrl() {
-            const url = document.getElementById('sheets-webhook-url').value.trim();
-            if (!url) {
-                appState.webhookUrl = '';
-                saveState();
-                updateConnectionBadge();
-                showToast("Conexión eliminada", "info");
-                closeConfigModal();
-                return;
-            }
-            if (!url.startsWith('https://script.google.com/')) {
-                showToast("La URL debe comenzar con https://script.google.com/", "warning");
-                return;
-            }
-            appState.webhookUrl = url;
-            saveState();
-            updateConnectionBadge();
-            showToast("URL de Google Sheets guardada. Sincronizando...", "success");
-            closeConfigModal();
-            fetchFromGoogleSheets(false);
-        }
-
-        // Actualizar indicador visual de conexión en la barra superior
-        function updateConnectionBadge() {
-            const badge = document.getElementById('connection-badge');
-            const dot = document.getElementById('status-dot');
-            const text = document.getElementById('status-text');
-            if (!badge || !dot || !text) return;
-
-            if (appState.webhookUrl) {
-                badge.className = "cursor-pointer flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition";
-                dot.className = "w-2 h-2 rounded-full bg-emerald-500 animate-pulse";
-                text.textContent = "Conectado a Sheets";
-            } else {
-                badge.className = "cursor-pointer flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition";
-                dot.className = "w-2 h-2 rounded-full bg-amber-500";
-                text.textContent = "Sin conectar a Sheets";
-            }
-        }
-
-        // Exportar a archivo CSV con la estructura exacta de la plantilla + referencias y caja inicial
+        // Exportar a archivo CSV con la estructura de la fecha seleccionada
         function exportCSV() {
-            if (appState.records.length === 0) {
-                showToast("No hay registros para exportar", "warning");
+            const fecha = appState.currentFecha;
+            const day = getDayData(fecha);
+            if (day.records.length === 0) {
+                showToast("No hay registros en esta fecha para exportar", "warning");
                 return;
             }
 
-            const initUsd = parseFloat(appState.cajaInicialUsd) || 0;
-            const initBs = parseFloat(appState.cajaInicialBs) || 0;
+            const initUsd = parseFloat(day.cajaInicialUsd) || 0;
+            const initBs = parseFloat(day.cajaInicialBs) || 0;
 
             let csv = [];
-            // Fila 1: Cabecera de jornada con apertura en $ y Bs
-            csv.push(`FECHA,${appState.fecha},BCV,${appState.bcv || 0},CAJA INICIAL $,${initUsd},CAJA INICIAL BS,${initBs}`);
-            // Fila 2: Vacía
+            csv.push(`FECHA,${fecha},BCV,${day.bcv || 0},CAJA INICIAL $,${initUsd},CAJA INICIAL BS,${initBs}`);
             csv.push(`,,,,,,,`);
-            // Fila 3: Encabezados de columnas con referencias
             csv.push(`FACTURA,EFECTIVO $,ZELLE / BINANCE,REF. ZELLE/BINANCE,PUNTO,PAGO MOVIL,REF. PAGO MOVIL,EFECTIVO BS`);
 
-            // Filas de datos
-            appState.records.forEach(r => {
+            day.records.forEach(r => {
                 csv.push(`"${r.factura}",${r.efectivoUsd},${r.zelle},"${r.refZelle || ''}",${r.punto},${r.pagoMovil},"${r.refPagoMovil || ''}",${r.efectivoBs}`);
             });
 
@@ -1151,7 +1189,7 @@ function escribirEnHoja(sheet, data) {
             const encodedUri = encodeURI(csvContent);
             const link = document.createElement("a");
             link.setAttribute("href", encodedUri);
-            link.setAttribute("download", `Caja_Diaria_${appState.fecha}.csv`);
+            link.setAttribute("download", `Caja_Diaria_${fecha}.csv`);
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
@@ -1184,18 +1222,61 @@ function escribirEnHoja(sheet, data) {
             document.getElementById('config-modal').classList.add('hidden');
         }
         function confirmClearDay() {
-            if (appState.records.length === 0) return;
+            const day = getDayData(appState.currentFecha);
+            if (day.records.length === 0) return;
             document.getElementById('confirm-modal').classList.remove('hidden');
         }
         function closeConfirmModal() {
             document.getElementById('confirm-modal').classList.add('hidden');
         }
         function executeClearDay() {
-            appState.records = [];
+            const day = getDayData(appState.currentFecha);
+            day.records = [];
             saveState();
             renderTable();
             closeConfirmModal();
-            showToast("Tabla limpiada para una nueva jornada", "info");
+            showToast(`Tabla del ${appState.currentFecha} limpiada`, "info");
+        }
+
+        // Guardar URL del Webhook de Google Sheets
+        function saveWebhookUrl() {
+            const url = document.getElementById('sheets-webhook-url').value.trim();
+            if (!url) {
+                appState.webhookUrl = '';
+                saveState();
+                updateConnectionBadge();
+                showToast("URL eliminada. Modo local activado.", "info");
+                closeConfigModal();
+                return;
+            }
+            if (!url.startsWith('https://script.google.com/')) {
+                showToast("La URL debe comenzar con https://script.google.com/", "warning");
+                return;
+            }
+            appState.webhookUrl = url;
+            saveState();
+            updateConnectionBadge();
+            showToast("URL de Google Sheets guardada. Sincronizando...", "success");
+            closeConfigModal();
+            fetchFromGoogleSheets(false);
+        }
+
+        // Actualizar indicador visual de conexión en la barra superior
+        function updateConnectionBadge() {
+            const badge = document.getElementById('connection-badge');
+            const dot = document.getElementById('status-dot');
+            const text = document.getElementById('status-text');
+            if (!badge || !dot || !text) return;
+
+            if (appState.webhookUrl) {
+                badge.className = "cursor-pointer flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition";
+                dot.className = "w-2 h-2 rounded-full bg-emerald-500 animate-pulse";
+                text.textContent = "Conectado a Sheets";
+            } else {
+                badge.className = "cursor-pointer flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition";
+                dot.className = "w-2 h-2 rounded-full bg-amber-500";
+                text.textContent = "Sin conectar a Sheets";
+            }
         }
 
         // Utilidades
