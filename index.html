@@ -100,6 +100,31 @@
         .subtab-inactive:hover {
             background-color: #f1f5f9;
         }
+        @media print {
+            body, body.dark-mode {
+                background-color: #ffffff !important;
+                color: #0f172a !important;
+            }
+            header,
+            #toast-container,
+            #config-modal,
+            #confirm-modal,
+            .no-print {
+                display: none !important;
+            }
+            #daily-close-print-section {
+                display: block !important;
+                box-shadow: none !important;
+                border: 1px solid #cbd5e1 !important;
+                background-color: #ffffff !important;
+                color: #0f172a !important;
+                page-break-inside: avoid;
+            }
+            main {
+                max-width: 100% !important;
+                padding: 0 !important;
+            }
+        }
     </style>
 </head>
 <body class="text-slate-800 antialiased min-h-screen flex flex-col">
@@ -369,6 +394,10 @@
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="openDailyCloseReport(true)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 shadow-sm transition">
+                            <i data-lucide="printer" class="w-4 h-4"></i>
+                            <span>Cierre / Imprimir</span>
+                        </button>
                         <button type="button" onclick="syncAllToGoogleSheets()" id="btn-sync-all" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition">
                             <i data-lucide="upload-cloud" class="w-4 h-4"></i>
                             <span>Enviar Pendientes a Sheets</span>
@@ -422,6 +451,97 @@
                         <i data-lucide="inbox" class="w-10 h-10 text-slate-300 mx-auto mb-2"></i>
                         <p class="text-sm font-semibold text-slate-500">No hay movimientos registrados en esta fecha.</p>
                         <p class="text-xs text-slate-400 mt-1">Usa el formulario superior para agregar tu primera factura del día.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECCIÓN 5: CIERRE DE CAJA DIARIO PARA IMPRIMIR -->
+            <section id="daily-close-print-section" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="px-5 py-4 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <span class="text-[10px] font-extrabold uppercase tracking-widest text-emerald-400">Comprobante de Jornada</span>
+                        <h3 class="text-base sm:text-lg font-extrabold">Cierre de Caja Diario</h3>
+                        <p id="close-report-meta" class="text-xs text-slate-300">Fecha: -- | Tasa BCV: --</p>
+                    </div>
+                    <div class="flex items-center gap-2 no-print">
+                        <button type="button" onclick="window.print()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition">
+                            <i data-lucide="printer" class="w-4 h-4"></i>
+                            <span>Imprimir Cierre</span>
+                        </button>
+                        <button type="button" onclick="closeDailyCloseReport()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                            <span>Ocultar</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="p-5 space-y-5 text-xs sm:text-sm">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                            <span class="block text-[11px] font-bold uppercase text-slate-500">Caja Inicial</span>
+                            <div id="close-init-usd" class="font-extrabold text-slate-900 mt-1">$ 0.00</div>
+                            <div id="close-init-bs" class="font-bold text-slate-600 text-xs mt-0.5">Bs. 0,00</div>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200">
+                            <span class="block text-[11px] font-bold uppercase text-emerald-700">Entradas Efectivo / Divisas</span>
+                            <div id="close-in-usd" class="font-extrabold text-emerald-800 mt-1">$ 0.00</div>
+                            <div id="close-in-zelle" class="font-bold text-indigo-700 text-xs mt-0.5">Zelle/Binance: $ 0.00</div>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-blue-50/60 border border-blue-200">
+                            <span class="block text-[11px] font-bold uppercase text-blue-700">Entradas Bolívares</span>
+                            <div id="close-in-bs-channels" class="font-extrabold text-blue-900 mt-1">Bs. 0,00</div>
+                            <div id="close-in-bs-detail" class="text-[11px] text-slate-600 mt-0.5">Punto / PM / Ef. Bs</div>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-slate-900 text-white">
+                            <span class="block text-[11px] font-bold uppercase text-emerald-400">Caja Final Esperada</span>
+                            <div id="close-final-usd" class="font-extrabold mt-1">$ 0.00</div>
+                            <div id="close-final-bs" class="font-bold text-emerald-300 text-xs mt-0.5">Bs. 0,00</div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="rounded-xl border border-slate-200 p-4 space-y-2">
+                            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Desglose por Medio de Pago</h4>
+                            <div class="flex justify-between py-1 border-b border-slate-100"><span>Efectivo Físico ($)</span><span id="close-row-ef-usd" class="font-bold">$ 0.00</span></div>
+                            <div class="flex justify-between py-1 border-b border-slate-100"><span>Zelle / Binance ($)</span><span id="close-row-zelle" class="font-bold">$ 0.00</span></div>
+                            <div class="flex justify-between py-1 border-b border-slate-100"><span>Punto de Venta (Bs.)</span><span id="close-row-punto" class="font-bold">Bs. 0,00</span></div>
+                            <div class="flex justify-between py-1 border-b border-slate-100"><span>Pago Móvil (Bs.)</span><span id="close-row-pm" class="font-bold">Bs. 0,00</span></div>
+                            <div class="flex justify-between py-1 border-b border-slate-100"><span>Efectivo Bolívares (Bs.)</span><span id="close-row-ef-bs" class="font-bold">Bs. 0,00</span></div>
+                            <div class="flex justify-between pt-1.5 text-sm font-extrabold text-slate-900"><span>Total Ventas del Día</span><span id="close-row-total-day">$ 0.00</span></div>
+                        </div>
+
+                        <div class="rounded-xl border border-slate-200 p-4 space-y-2">
+                            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Referencia Reporte Z y Firmas</h4>
+                            <div class="flex justify-between py-1 border-b border-slate-100"><span>Nº Reporte Z</span><span id="close-z-number" class="font-bold">—</span></div>
+                            <div class="flex justify-between py-1 border-b border-slate-100"><span>Total Reporte Z</span><span id="close-z-total" class="font-bold">Bs. 0,00</span></div>
+                            <div class="flex justify-between py-1 border-b border-slate-100"><span>Facturas Registradas</span><span id="close-tx-count" class="font-bold">0</span></div>
+                            <div class="pt-6 grid grid-cols-2 gap-4 text-center text-xs text-slate-500">
+                                <div class="border-t border-slate-300 pt-1.5">Cajero / Responsable</div>
+                                <div class="border-t border-slate-300 pt-1.5">Supervisión / Administración</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="rounded-xl border border-slate-200 p-4 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <h4 class="text-xs font-extrabold uppercase tracking-wider text-purple-700">Detalle de Pago Móvil</h4>
+                                <span id="close-pm-count" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700">0 mov.</span>
+                            </div>
+                            <div id="close-pm-details-list" class="divide-y divide-slate-100 text-xs">
+                                <p class="text-slate-400 py-2">Sin movimientos de Pago Móvil en la jornada.</p>
+                            </div>
+                        </div>
+
+                        <div class="rounded-xl border border-slate-200 p-4 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <h4 class="text-xs font-extrabold uppercase tracking-wider text-blue-700">Lotes / Referencias de Punto</h4>
+                                <span id="close-punto-lots-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">—</span>
+                            </div>
+                            <div id="close-punto-details-list" class="divide-y divide-slate-100 text-xs">
+                                <p class="text-slate-400 py-2">Sin movimientos de Punto en la jornada.</p>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -531,7 +651,15 @@
                                 <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Estadística Separada: Entradas en Caja vs. Reporte Z</h4>
                                 <p class="text-[11px] text-slate-500">Muestra por separado lo que entra en Control de Caja Diaria y lo registrado en Reporte Z, sin sumarlos entre sí.</p>
                             </div>
-                            <span id="caja-vs-z-badge" class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-800">Caja: Bs. 0,00 ($ 0.00) | Z: Bs. 0,00</span>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <div class="inline-flex rounded-lg bg-white border border-slate-200 p-0.5 text-[11px] font-bold">
+                                    <button type="button" id="stats-mode-day" onclick="setStatsScopeMode('day')" class="px-2.5 py-1 rounded-md bg-slate-900 text-white transition">Día exacto</button>
+                                    <button type="button" id="stats-mode-month" onclick="setStatsScopeMode('month')" class="px-2.5 py-1 rounded-md text-slate-600 hover:bg-slate-100 transition">Mes completo</button>
+                                </div>
+                                <input type="date" id="stats-exact-date" onchange="handleStatsFilterChange()" class="px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-[11px] font-bold text-slate-800 focus:outline-none">
+                                <input type="month" id="stats-month-picker" onchange="handleStatsFilterChange()" class="hidden px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-[11px] font-bold text-slate-800 focus:outline-none">
+                                <span id="caja-vs-z-badge" class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-800">Caja: Bs. 0,00 ($ 0.00) | Z: Bs. 0,00</span>
+                            </div>
                         </div>
                         <div id="caja-vs-reconcile-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs"></div>
                     </div>
@@ -1154,28 +1282,90 @@ function jsonOut(obj) {
 
         let activeWorkspaceTab = 'caja';
         let activeReconcileSubTab = 'z';
+        let statsScopeMode = 'day';
+        let statsExactDate = '';
+        let statsMonthValue = '';
         let editingZDate = null;
         let editingBankId = null;
         let autoSaveHeaderTimer = null;
         let autoSaveAdjTimer = null;
         let pendingConfirmAction = null;
 
-        function showToast(message, type = 'info') {
-            const container = document.getElementById('toast-container');
-            if (!container) return;
-            const toast = document.createElement('div');
-            const colorMap = {
-                success: 'bg-emerald-900 text-emerald-100 border-emerald-700',
-                error: 'bg-rose-900 text-rose-100 border-rose-700',
-                info: 'bg-slate-900 text-white border-slate-700'
-            };
-            toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs font-bold transition-all ${colorMap[type] || colorMap.info}`;
-            toast.textContent = message;
-            container.appendChild(toast);
-            setTimeout(() => {
-                toast.style.opacity = '0';
-                setTimeout(() => toast.remove(), 250);
-            }, 3200);
+        function syncStatsFilterControls(fecha) {
+            const targetDate = fecha || appState.currentFecha || new Date().toISOString().split('T')[0];
+            if (!statsExactDate) statsExactDate = targetDate;
+            if (!statsMonthValue) statsMonthValue = targetDate.slice(0, 7);
+
+            const dayBtn = document.getElementById('stats-mode-day');
+            const monthBtn = document.getElementById('stats-mode-month');
+            const dayInput = document.getElementById('stats-exact-date');
+            const monthInput = document.getElementById('stats-month-picker');
+
+            if (dayInput && !dayInput.value) dayInput.value = statsExactDate;
+            if (monthInput && !monthInput.value) monthInput.value = statsMonthValue;
+
+            const isMonth = statsScopeMode === 'month';
+            if (dayInput) dayInput.classList.toggle('hidden', isMonth);
+            if (monthInput) monthInput.classList.toggle('hidden', !isMonth);
+
+            if (dayBtn) {
+                dayBtn.className = !isMonth
+                    ? 'px-2.5 py-1 rounded-md bg-slate-900 text-white transition'
+                    : 'px-2.5 py-1 rounded-md text-slate-600 hover:bg-slate-100 transition';
+            }
+            if (monthBtn) {
+                monthBtn.className = isMonth
+                    ? 'px-2.5 py-1 rounded-md bg-slate-900 text-white transition'
+                    : 'px-2.5 py-1 rounded-md text-slate-600 hover:bg-slate-100 transition';
+            }
+        }
+
+        function setStatsScopeMode(mode) {
+            statsScopeMode = mode === 'month' ? 'month' : 'day';
+            const baseDate = appState.currentFecha || new Date().toISOString().split('T')[0];
+            if (statsScopeMode === 'day' && !statsExactDate) statsExactDate = baseDate;
+            if (statsScopeMode === 'month' && !statsMonthValue) statsMonthValue = baseDate.slice(0, 7);
+            syncStatsFilterControls(baseDate);
+            recalculateReconciliation();
+        }
+
+        function handleStatsFilterChange() {
+            const dayInput = document.getElementById('stats-exact-date');
+            const monthInput = document.getElementById('stats-month-picker');
+            if (dayInput && dayInput.value) {
+                statsExactDate = dayInput.value;
+                if (statsScopeMode === 'day') {
+                    appState.currentFecha = statsExactDate;
+                    const headerFecha = document.getElementById('header-fecha');
+                    if (headerFecha) headerFecha.value = statsExactDate;
+                    applyDayToUI(statsExactDate);
+                    saveState();
+                }
+            }
+            if (monthInput && monthInput.value) {
+                statsMonthValue = monthInput.value;
+            }
+            recalculateReconciliation();
+        }
+
+        function matchesStatsScope(dateKey) {
+            if (!dateKey) return false;
+            if (statsScopeMode === 'month') {
+                const selectedMonth = document.getElementById('stats-month-picker')?.value || statsMonthValue || (appState.currentFecha || '').slice(0, 7);
+                return String(dateKey).startsWith(selectedMonth);
+            }
+            const selectedDay = document.getElementById('stats-exact-date')?.value || statsExactDate || appState.currentFecha;
+            return String(dateKey) === String(selectedDay);
+        }
+
+        function getStatsPeriodLabel() {
+            if (statsScopeMode === 'month') {
+                const mVal = document.getElementById('stats-month-picker')?.value || statsMonthValue || (appState.currentFecha || '').slice(0, 7);
+                const [y, m] = String(mVal).split('-');
+                return (y && m) ? `Mes ${m}/${y}` : `Mes ${mVal}`;
+            }
+            const dVal = document.getElementById('stats-exact-date')?.value || statsExactDate || appState.currentFecha;
+            return `Día ${formatDateShort(dVal)}`;
         }
 
         function escapeHtml(str) {
@@ -1575,6 +1765,165 @@ function jsonOut(obj) {
             if (window.lucide) lucide.createIcons();
             renderDaysIndicators();
             recalculateReconciliation();
+            renderDailyCloseReport();
+        }
+
+        function renderDailyCloseReport() {
+            const section = document.getElementById('daily-close-print-section');
+            if (!section) return;
+
+            const fecha = appState.currentFecha;
+            const day = getDayData(fecha);
+            const bcv = parseNum(document.getElementById('header-bcv')?.value) || parseNum(day.bcv);
+            const cajaInicialUsd = parseNum(document.getElementById('header-caja-usd')?.value) || parseNum(day.cajaInicialUsd);
+            const cajaInicialBs = parseNum(document.getElementById('header-caja-bs')?.value) || parseNum(day.cajaInicialBs);
+
+            let sumEfUsd = 0;
+            let sumZelle = 0;
+            let sumPunto = 0;
+            let sumPm = 0;
+            let sumEfBs = 0;
+            let sumTotalUsd = 0;
+
+            (day.records || []).forEach(rec => {
+                sumEfUsd += parseNum(rec.efectivoUsd);
+                sumZelle += parseNum(rec.zelle);
+                sumPunto += parseNum(rec.punto);
+                sumPm += parseNum(rec.pagomovil);
+                sumEfBs += parseNum(rec.efectivoBs);
+                sumTotalUsd += calculateRecordTotalUsd(rec, bcv);
+            });
+
+            const totalBsChannels = sumPunto + sumPm + sumEfBs;
+            const cajaFinalUsd = cajaInicialUsd + sumEfUsd;
+            const cajaFinalBs = cajaInicialBs + sumEfBs;
+
+            const zr = day.zRecord || {};
+            const zTaxable = parseNum(zr.taxable);
+            const zExempt = parseNum(zr.exempt);
+            const zIva = zTaxable * 0.16;
+            const zCredit = parseNum(zr.creditNotes);
+            const zBcv = parseNum(zr.bcvRate) || bcv;
+            const zUsdBs = parseNum(zr.usdReceived) * zBcv;
+            const zTotal = zTaxable + zExempt + zIva - zCredit + zUsdBs;
+
+            const setText = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = val;
+            };
+
+            setText('close-report-meta', `Fecha: ${formatDateShort(fecha)} | Tasa BCV: ${bcv > 0 ? formatBs(bcv) : 'No definida'}`);
+            setText('close-init-usd', formatUsd(cajaInicialUsd));
+            setText('close-init-bs', formatBs(cajaInicialBs));
+            setText('close-in-usd', formatUsd(sumEfUsd));
+            setText('close-in-zelle', `Zelle/Binance: ${formatUsd(sumZelle)}`);
+            setText('close-in-bs-channels', formatBs(totalBsChannels));
+            setText('close-in-bs-detail', `Punto: ${formatBs(sumPunto)} | PM: ${formatBs(sumPm)} | Ef: ${formatBs(sumEfBs)}`);
+            setText('close-final-usd', formatUsd(cajaFinalUsd));
+            setText('close-final-bs', formatBs(cajaFinalBs));
+
+            setText('close-row-ef-usd', formatUsd(sumEfUsd));
+            setText('close-row-zelle', formatUsd(sumZelle));
+            setText('close-row-punto', formatBs(sumPunto));
+            setText('close-row-pm', formatBs(sumPm));
+            setText('close-row-ef-bs', formatBs(sumEfBs));
+            setText('close-row-total-day', `${formatUsd(sumTotalUsd)} (${formatBs(bcv > 0 ? sumTotalUsd * bcv : totalBsChannels)})`);
+
+            setText('close-z-number', zr.zNumber && zr.zNumber.trim() ? zr.zNumber.trim() : '—');
+            setText('close-z-total', formatBs(zTotal));
+            setText('close-tx-count', String((day.records || []).length));
+
+            const pmItems = [];
+            const puntoItems = [];
+            const puntoLotsSet = new Set();
+
+            (day.records || []).forEach(rec => {
+                const pmVal = parseNum(rec.pagomovil);
+                if (pmVal !== 0 || (rec.refPagomovil && rec.refPagomovil.trim())) {
+                    pmItems.push({
+                        factura: rec.factura || '—',
+                        monto: pmVal,
+                        ref: (rec.refPagomovil || '').trim()
+                    });
+                }
+
+                const puntoVal = parseNum(rec.punto);
+                if (puntoVal !== 0 || (rec.refPunto && rec.refPunto.trim())) {
+                    const refClean = (rec.refPunto || '').trim();
+                    if (refClean) puntoLotsSet.add(refClean);
+                    puntoItems.push({
+                        factura: rec.factura || '—',
+                        monto: puntoVal,
+                        ref: refClean
+                    });
+                }
+            });
+
+            (day.bankRecords || []).forEach(br => {
+                if ((br.channel || '') === 'POS' && (br.lot || br.ref)) {
+                    const lotLabel = (br.lot || br.ref || '').trim();
+                    if (lotLabel) puntoLotsSet.add(lotLabel);
+                }
+            });
+
+            setText('close-pm-count', `${pmItems.length} ${pmItems.length === 1 ? 'mov.' : 'mov.'}`);
+            const pmListEl = document.getElementById('close-pm-details-list');
+            if (pmListEl) {
+                if (pmItems.length === 0) {
+                    pmListEl.innerHTML = '<p class="text-slate-400 py-2">Sin movimientos de Pago Móvil en la jornada.</p>';
+                } else {
+                    pmListEl.innerHTML = pmItems.map(item => `
+                        <div class="py-1.5 flex items-center justify-between gap-2">
+                            <div>
+                                <span class="font-bold text-slate-800">Fact. ${escapeHtml(item.factura)}</span>
+                                <span class="text-slate-500 ml-1.5">Ref: ${escapeHtml(item.ref || 'Sin ref.')}</span>
+                            </div>
+                            <span class="font-extrabold text-purple-700 whitespace-nowrap">${formatBs(item.monto)}</span>
+                        </div>
+                    `).join('');
+                }
+            }
+
+            const lotsArray = Array.from(puntoLotsSet);
+            setText('close-punto-lots-badge', lotsArray.length > 0 ? `Lote: ${lotsArray.join(', ')}` : 'Sin lote');
+            const puntoListEl = document.getElementById('close-punto-details-list');
+            if (puntoListEl) {
+                if (puntoItems.length === 0 && lotsArray.length === 0) {
+                    puntoListEl.innerHTML = '<p class="text-slate-400 py-2">Sin movimientos de Punto en la jornada.</p>';
+                } else {
+                    const lotsBanner = lotsArray.length > 0
+                        ? `<div class="py-1.5 text-[11px] font-bold text-blue-800">Lotes detectados: ${escapeHtml(lotsArray.join(' | '))}</div>`
+                        : '';
+                    const rowsHtml = puntoItems.map(item => `
+                        <div class="py-1.5 flex items-center justify-between gap-2">
+                            <div>
+                                <span class="font-bold text-slate-800">Fact. ${escapeHtml(item.factura)}</span>
+                                <span class="text-slate-500 ml-1.5">Lote/Ref: ${escapeHtml(item.ref || 'Sin lote')}</span>
+                            </div>
+                            <span class="font-extrabold text-blue-700 whitespace-nowrap">${formatBs(item.monto)}</span>
+                        </div>
+                    `).join('');
+                    puntoListEl.innerHTML = lotsBanner + rowsHtml;
+                }
+            }
+        }
+
+        function openDailyCloseReport(triggerPrint = false) {
+            renderDailyCloseReport();
+            const section = document.getElementById('daily-close-print-section');
+            if (section) {
+                section.classList.remove('hidden');
+                section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            if (window.lucide) lucide.createIcons();
+            if (triggerPrint) {
+                setTimeout(() => window.print(), 180);
+            }
+        }
+
+        function closeDailyCloseReport() {
+            const section = document.getElementById('daily-close-print-section');
+            if (section) section.classList.add('hidden');
         }
 
         function scheduleAutoSaveHeader() {
@@ -2194,6 +2543,8 @@ function jsonOut(obj) {
             }
 
             const allDates = Object.keys(appState.days).sort();
+            const statsDates = allDates.filter(dKey => matchesStatsScope(dKey));
+            const periodLabel = getStatsPeriodLabel();
             let totalZAll = 0;
             let zCount = 0;
             let zPosSum = 0;
@@ -2216,13 +2567,34 @@ function jsonOut(obj) {
                 'Divisas': 0
             };
 
-            // Entradas en caja para el día activo
+            // Entradas en caja para el alcance seleccionado (día exacto o mes completo)
             let cajaPuntoDay = 0;
             let cajaPmDay = 0;
             let cajaEfBsDay = 0;
             let cajaEfUsdDay = 0;
             let cajaZelleDay = 0;
             let cajaTotalUsdDay = 0;
+
+            statsDates.forEach(dKey => {
+                const dObj = getDayData(dKey);
+                const dayBcv = (dKey === appState.currentFecha)
+                    ? (parseNum(document.getElementById('header-bcv')?.value) || parseNum(dObj.bcv))
+                    : parseNum(dObj.bcv);
+                (dObj.records || []).forEach(r => {
+                    const p = parseNum(r.punto);
+                    const pm = parseNum(r.pagomovil);
+                    const efBs = parseNum(r.efectivoBs);
+                    const efUsd = parseNum(r.efectivoUsd);
+                    const zelle = parseNum(r.zelle);
+                    cajaPuntoDay += p;
+                    cajaPmDay += pm;
+                    cajaEfBsDay += efBs;
+                    cajaEfUsdDay += efUsd;
+                    cajaZelleDay += zelle;
+                    cajaTotalUsdDay += calculateRecordTotalUsd(r, dayBcv);
+                });
+            });
+
             const activeBcv = parseNum(document.getElementById('header-bcv')?.value) || parseNum(currentDay.bcv);
 
             (currentDay.records || []).forEach(r => {
@@ -2261,7 +2633,7 @@ function jsonOut(obj) {
                     ? (totalZ - (posZ + pmZ + trfZ + cashBsZ + usdBs))
                     : (usdBs + (totalZ - (posZ + pmZ + trfZ + cashBsZ + usdBs)));
 
-                if (hasZData) {
+                if (hasZData && matchesStatsScope(dKey)) {
                     zCount += 1;
                     totalZAll += totalZ;
                     zPosSum += posZ;
@@ -2270,7 +2642,9 @@ function jsonOut(obj) {
                     zCashBsSum += cashBsZ;
                     zUsdBsSum += usdBs;
                     zUsdPhysicalSum += usdRec;
+                }
 
+                if (hasZData) {
                     if (zTbody) {
                         const tr = document.createElement('tr');
                         tr.className = 'hover:bg-slate-50/80 transition';
@@ -2309,6 +2683,8 @@ function jsonOut(obj) {
                 }
 
                 (dObj.bankRecords || []).forEach(br => {
+                    const targetRefDate = br.zDate || br.date || dKey;
+                    if (!matchesStatsScope(targetRefDate)) return;
                     const gross = parseNum(br.gross);
                     const net = parseNum(br.net);
                     const comm = gross - net;
@@ -2325,44 +2701,27 @@ function jsonOut(obj) {
             if (zEmpty) zEmpty.classList.toggle('hidden', zCount > 0);
             if (zBadge) zBadge.textContent = `${zCount} ${zCount === 1 ? 'registro' : 'registros'}`;
 
-            const adj = currentDay.reconcileAdjustments || {};
-            const posInTransit = parseNum(document.getElementById('adj-pos-transit')?.value ?? adj.posInTransit);
-            const cashNotDeposited = parseNum(document.getElementById('adj-cash-not-dep')?.value ?? adj.cashNotDeposited);
-            const otherPeriodCredits = parseNum(document.getElementById('adj-other-credits')?.value ?? adj.otherPeriodCredits);
-
-            const expectedNetAfterBridge = totalZAll - bankCommAll - posInTransit - cashNotDeposited + otherPeriodCredits;
-            const finalBridgeDiff = expectedNetAfterBridge - bankNetAll;
-            const rawNetDiff = totalZAll - bankNetAll;
-            const commPct = bankGrossAll > 0 ? (bankCommAll / bankGrossAll) * 100 : 0;
-
-            setText('rec-kpi-total-z', formatBs(totalZAll));
-            setText('rec-kpi-z-count', `${zCount} ${zCount === 1 ? 'reporte diario' : 'reportes diarios'}`);
-            setText('rec-kpi-bank-net', formatBs(bankNetAll));
-            setText('rec-kpi-bank-count', `${bankCount} ${bankCount === 1 ? 'abono registrado' : 'abonos registrados'}`);
-            setText('rec-kpi-bank-comm', formatBs(bankCommAll));
-            setText('rec-kpi-bank-gross-comm', `${commPct.toFixed(2).replace('.', ',')}% sobre monto bruto (${formatBs(bankGrossAll)})`);
-            setText('rec-kpi-diff', formatBs(rawNetDiff));
-
-            const isBalanced = Math.abs(finalBridgeDiff) <= 1;
-            const statusBadge = document.getElementById('rec-global-status-badge');
-            const statusDot = document.getElementById('rec-global-status-dot');
-            const statusText = document.getElementById('rec-global-status-text');
-            if (statusBadge && statusDot && statusText) {
-                if (isBalanced) {
-                    statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200';
-                    statusDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-                    statusText.textContent = 'Conciliado';
-                } else {
-                    statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100/90 text-amber-800 border border-amber-200';
-                    statusDot.className = 'w-2 h-2 rounded-full bg-amber-500';
-                    statusText.textContent = 'Descuadre';
-                }
+            let posInTransit = 0;
+            let cashNotDeposited = 0;
+            let otherPeriodCredits = 0;
+            statsDates.forEach(dKey => {
+                const adjItem = getDayData(dKey).reconcileAdjustments || {};
+                posInTransit += parseNum(adjItem.posInTransit);
+                cashNotDeposited += parseNum(adjItem.cashNotDeposited);
+                otherPeriodCredits += parseNum(adjItem.otherPeriodCredits);
+            });
+            if (statsDates.length === 0) {
+                const adj = currentDay.reconcileAdjustments || {};
+                posInTransit = parseNum(document.getElementById('adj-pos-transit')?.value ?? adj.posInTransit);
+                cashNotDeposited = parseNum(document.getElementById('adj-cash-not-dep')?.value ?? adj.cashNotDeposited);
+                otherPeriodCredits = parseNum(document.getElementById('adj-other-credits')?.value ?? adj.otherPeriodCredits);
             }
 
             // Estadística de canales manteniendo Reporte Z y Caja Diaria separados
             const cajaDivisasBsDay = activeBcv > 0 ? cajaEfUsdDay * activeBcv : 0;
             const cajaZelleBsDay = activeBcv > 0 ? cajaZelleDay * activeBcv : 0;
             const cajaTotalBsDay = cajaPuntoDay + cajaPmDay + cajaEfBsDay + cajaDivisasBsDay + cajaZelleBsDay;
+            const cajaTotalBsSinZelle = cajaPuntoDay + cajaPmDay + cajaEfBsDay + cajaDivisasBsDay;
 
             const channels = [
                 { key: 'POS', label: 'POS', zVal: zPosSum, bmVal: bankNetByChannel['POS'] || 0, cajaVal: cajaPuntoDay },
@@ -2424,14 +2783,14 @@ function jsonOut(obj) {
                             <div class="text-xs font-extrabold text-slate-900">${escapeHtml(ch.label)}</div>
                             <div class="text-xs text-slate-600 flex justify-between"><span>Reporte Z:</span><span class="font-bold text-slate-900">${formatBs(ch.zVal).replace('Bs. ', '')}</span></div>
                             <div class="text-xs text-slate-600 flex justify-between"><span>BM:</span><span class="font-bold text-teal-600">${formatBs(ch.bmVal).replace('Bs. ', '')}</span></div>
-                            <div class="text-xs text-slate-600 flex justify-between"><span>Caja (${formatDateShort(appState.currentFecha)}):</span><span class="font-bold text-indigo-700">${formatBs(ch.cajaVal).replace('Bs. ', '')}</span></div>
+                            <div class="text-xs text-slate-600 flex justify-between"><span>Caja (${escapeHtml(periodLabel)}):</span><span class="font-bold text-indigo-700">${formatBs(ch.cajaVal).replace('Bs. ', '')}</span></div>
                             <div class="text-xs font-bold ${difColor} pt-0.5">Dif (Z - BM): ${formatBs(dif).replace('Bs. ', '')}</div>
                         </div>
                     `;
                 }).join('');
             }
 
-            setText('caja-vs-z-badge', `Caja (${formatDateShort(appState.currentFecha)}): ${formatBs(cajaTotalBsDay)} (${formatUsd(cajaTotalUsdDay)})  |  Reporte Z: ${formatBs(totalZAll)}`);
+            setText('caja-vs-z-badge', `Caja (${periodLabel}): ${formatBs(cajaTotalBsSinZelle)} (${formatUsd(cajaTotalUsdDay)})  |  Reporte Z: ${formatBs(totalZAll)}`);
 
             const cajaGrid = document.getElementById('caja-vs-reconcile-grid');
             if (cajaGrid) {
@@ -2525,6 +2884,8 @@ function jsonOut(obj) {
             setText('bridge-other-credits-line', `+${formatBs(otherPeriodCredits)}`);
             setText('bridge-bank-net-line', formatBs(bankNetAll));
 
+            const expectedBankNet = totalZAll - bankCommAll - posInTransit - cashNotDeposited + otherPeriodCredits;
+            const finalBridgeDiff = expectedBankNet - bankNetAll;
             const bridgeDiffEl = document.getElementById('bridge-final-diff');
             if (bridgeDiffEl) {
                 bridgeDiffEl.textContent = formatBs(finalBridgeDiff);
@@ -2722,6 +3083,9 @@ function jsonOut(obj) {
             }
 
             getDayData(appState.currentFecha);
+            statsExactDate = appState.currentFecha;
+            statsMonthValue = appState.currentFecha.slice(0, 7);
+            syncStatsFilterControls(appState.currentFecha);
             applyTheme(appState.theme);
             applyDayToUI(appState.currentFecha);
             updateConnectionBadge();
@@ -2732,6 +3096,12 @@ function jsonOut(obj) {
             loadState();
 
             document.getElementById('header-fecha')?.addEventListener('change', (e) => {
+                statsExactDate = e.target.value;
+                statsMonthValue = e.target.value.slice(0, 7);
+                const dayInput = document.getElementById('stats-exact-date');
+                const monthInput = document.getElementById('stats-month-picker');
+                if (dayInput) dayInput.value = statsExactDate;
+                if (monthInput) monthInput.value = statsMonthValue;
                 selectFecha(e.target.value);
             });
 
