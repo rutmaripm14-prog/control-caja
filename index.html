@@ -528,10 +528,10 @@
                     <div class="bg-slate-50/80 border border-slate-200/90 rounded-xl p-4 space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div>
-                                <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Estadística de Entradas en Caja vs. Reporte Z</h4>
-                                <p class="text-[11px] text-slate-500">Refleja directamente lo que entra en caja (incluyendo dólares físicos en caja y Zelle/Binance) frente al Reporte Z.</p>
+                                <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Estadística Separada: Entradas en Caja vs. Reporte Z</h4>
+                                <p class="text-[11px] text-slate-500">Muestra por separado lo que entra en Control de Caja Diaria y lo registrado en Reporte Z, sin sumarlos entre sí.</p>
                             </div>
-                            <span id="caja-vs-z-badge" class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-800">Entrado en Caja: Bs. 0,00 ($ 0.00)</span>
+                            <span id="caja-vs-z-badge" class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-800">Caja: Bs. 0,00 ($ 0.00) | Z: Bs. 0,00</span>
                         </div>
                         <div id="caja-vs-reconcile-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs"></div>
                     </div>
@@ -2359,17 +2359,17 @@ function jsonOut(obj) {
                 }
             }
 
-            // Estadística de canales sumando lo que entra en caja del día + Reporte Z
+            // Estadística de canales manteniendo Reporte Z y Caja Diaria separados
             const cajaDivisasBsDay = activeBcv > 0 ? cajaEfUsdDay * activeBcv : 0;
             const cajaZelleBsDay = activeBcv > 0 ? cajaZelleDay * activeBcv : 0;
             const cajaTotalBsDay = cajaPuntoDay + cajaPmDay + cajaEfBsDay + cajaDivisasBsDay + cajaZelleBsDay;
 
             const channels = [
-                { key: 'POS', label: 'POS', zVal: zPosSum + cajaPuntoDay, bmVal: bankNetByChannel['POS'] || 0 },
-                { key: 'Pago Móvil', label: 'Pago Móvil', zVal: zPmSum + cajaPmDay, bmVal: bankNetByChannel['Pago Móvil'] || 0 },
-                { key: 'Transferencia', label: 'Transferencia', zVal: zTrfSum, bmVal: bankNetByChannel['Transferencia'] || 0 },
-                { key: 'Efectivo Bs.', label: 'Efectivo Bs.', zVal: zCashBsSum + cajaEfBsDay, bmVal: bankNetByChannel['Efectivo Bs.'] || 0 },
-                { key: 'Divisas', label: 'Divisas Físicas ($)', zVal: zUsdBsSum + cajaDivisasBsDay, bmVal: 0 }
+                { key: 'POS', label: 'POS', zVal: zPosSum, bmVal: bankNetByChannel['POS'] || 0, cajaVal: cajaPuntoDay },
+                { key: 'Pago Móvil', label: 'Pago Móvil', zVal: zPmSum, bmVal: bankNetByChannel['Pago Móvil'] || 0, cajaVal: cajaPmDay },
+                { key: 'Transferencia', label: 'Transferencia', zVal: zTrfSum, bmVal: bankNetByChannel['Transferencia'] || 0, cajaVal: 0 },
+                { key: 'Efectivo Bs.', label: 'Efectivo Bs.', zVal: zCashBsSum, bmVal: bankNetByChannel['Efectivo Bs.'] || 0, cajaVal: cajaEfBsDay },
+                { key: 'Divisas', label: 'Divisas Físicas ($)', zVal: zUsdBsSum, bmVal: 0, cajaVal: cajaDivisasBsDay }
             ];
 
             const maxBarVal = Math.max(1000, ...channels.flatMap(c => [c.zVal, c.bmVal]));
@@ -2422,23 +2422,24 @@ function jsonOut(obj) {
                     return `
                         <div class="bg-white rounded-xl border border-slate-200/90 p-3.5 space-y-1">
                             <div class="text-xs font-extrabold text-slate-900">${escapeHtml(ch.label)}</div>
-                            <div class="text-xs text-slate-600 flex justify-between"><span>Caja + Z:</span><span class="font-bold text-slate-900">${formatBs(ch.zVal).replace('Bs. ', '')}</span></div>
+                            <div class="text-xs text-slate-600 flex justify-between"><span>Reporte Z:</span><span class="font-bold text-slate-900">${formatBs(ch.zVal).replace('Bs. ', '')}</span></div>
                             <div class="text-xs text-slate-600 flex justify-between"><span>BM:</span><span class="font-bold text-teal-600">${formatBs(ch.bmVal).replace('Bs. ', '')}</span></div>
-                            <div class="text-xs font-bold ${difColor} pt-0.5">Dif: ${formatBs(dif).replace('Bs. ', '')}</div>
+                            <div class="text-xs text-slate-600 flex justify-between"><span>Caja (${formatDateShort(appState.currentFecha)}):</span><span class="font-bold text-indigo-700">${formatBs(ch.cajaVal).replace('Bs. ', '')}</span></div>
+                            <div class="text-xs font-bold ${difColor} pt-0.5">Dif (Z - BM): ${formatBs(dif).replace('Bs. ', '')}</div>
                         </div>
                     `;
                 }).join('');
             }
 
-            setText('caja-vs-z-badge', `Entrado en Caja (${formatDateShort(appState.currentFecha)}): ${formatBs(cajaTotalBsDay)} (${formatUsd(cajaTotalUsdDay)})`);
+            setText('caja-vs-z-badge', `Caja (${formatDateShort(appState.currentFecha)}): ${formatBs(cajaTotalBsDay)} (${formatUsd(cajaTotalUsdDay)})  |  Reporte Z: ${formatBs(totalZAll)}`);
 
             const cajaGrid = document.getElementById('caja-vs-reconcile-grid');
             if (cajaGrid) {
                 const items = [
-                    { label: 'POS / Punto (Caja vs Z)', cajaVal: cajaPuntoDay, zVal: zPosSum, sub: '' },
-                    { label: 'Pago Móvil (Caja vs Z)', cajaVal: cajaPmDay, zVal: zPmSum, sub: '' },
-                    { label: 'Efectivo Bs. (Caja vs Z)', cajaVal: cajaEfBsDay, zVal: zCashBsSum, sub: '' },
-                    { label: 'Divisas Físicas $ (Caja vs Z)', cajaVal: cajaDivisasBsDay, zVal: zUsdBsSum, sub: `Físico caja: $${cajaEfUsdDay.toFixed(2)} | Z: $${zUsdPhysicalSum.toFixed(2)}` },
+                    { label: 'POS / Punto (Separado)', cajaVal: cajaPuntoDay, zVal: zPosSum, sub: '' },
+                    { label: 'Pago Móvil (Separado)', cajaVal: cajaPmDay, zVal: zPmSum, sub: '' },
+                    { label: 'Efectivo Bs. (Separado)', cajaVal: cajaEfBsDay, zVal: zCashBsSum, sub: '' },
+                    { label: 'Divisas Físicas $ (Separado)', cajaVal: cajaDivisasBsDay, zVal: zUsdBsSum, sub: `Físico caja: $${cajaEfUsdDay.toFixed(2)} | Z: $${zUsdPhysicalSum.toFixed(2)}` },
                     { label: 'Zelle / Binance en Caja ($)', cajaVal: cajaZelleBsDay, zVal: 0, sub: `Zelle/Binance: $${cajaZelleDay.toFixed(2)}` }
                 ];
                 cajaGrid.innerHTML = items.map(it => {
@@ -2447,10 +2448,10 @@ function jsonOut(obj) {
                     return `
                         <div class="bg-white rounded-xl border border-slate-200 p-3 space-y-1">
                             <div class="font-bold text-slate-800">${escapeHtml(it.label)}</div>
-                            <div class="flex justify-between text-slate-600"><span>Entrado Caja:</span><span class="font-bold text-slate-900">${formatBs(it.cajaVal)}</span></div>
-                            <div class="flex justify-between text-slate-600"><span>Reporte Z:</span><span class="font-bold text-slate-900">${formatBs(it.zVal)}</span></div>
+                            <div class="flex justify-between text-slate-600"><span>Solo Caja:</span><span class="font-bold text-indigo-700">${formatBs(it.cajaVal)}</span></div>
+                            <div class="flex justify-between text-slate-600"><span>Solo Reporte Z:</span><span class="font-bold text-slate-900">${formatBs(it.zVal)}</span></div>
                             ${it.sub ? `<div class="text-[10px] text-emerald-700 font-semibold">${escapeHtml(it.sub)}</div>` : ''}
-                            <div class="flex justify-between ${cls} font-bold pt-0.5 border-t border-slate-100"><span>Dif.:</span><span>${formatBs(diff)}</span></div>
+                            <div class="flex justify-between ${cls} font-bold pt-0.5 border-t border-slate-100"><span>Dif. (Caja - Z):</span><span>${formatBs(diff)}</span></div>
                         </div>
                     `;
                 }).join('');
