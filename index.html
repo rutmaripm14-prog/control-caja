@@ -372,11 +372,14 @@
                     </label>
                     <div class="flex flex-col sm:flex-row gap-2">
                         <input type="url" id="sheets-webhook-url" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="flex-1 px-3.5 py-2.5 bg-white border border-emerald-300 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                        <button onclick="saveWebhookUrl()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm px-5 py-2.5 rounded-xl transition shrink-0">
+                        <button onclick="saveWebhookUrl()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm px-4 py-2.5 rounded-xl transition shrink-0">
                             Guardar URL
                         </button>
+                        <button onclick="testGoogleSheetsConnection()" id="btn-test-sheets" class="bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm px-4 py-2.5 rounded-xl transition shrink-0">
+                            Probar Envío
+                        </button>
                     </div>
-                    <p class="text-xs text-emerald-700 mt-2">Una vez guardada, cada vez que presiones <strong>"Guardar Todo en Google Sheets"</strong> (o registres una factura con el envío automático activo), los datos aparecerán en tu hoja.</p>
+                    <p class="text-xs text-emerald-700 mt-2">Usa <strong>"Probar Envío"</strong> para enviar una fila de prueba y confirmar que tu hoja de cálculo la recibe correctamente.</p>
                 </div>
 
                 <!-- Instrucciones en 3 pasos -->
@@ -404,46 +407,57 @@
 }
 
 function doPost(e) {
-  if (!e || !e.postData || !e.postData.contents) {
-    return ContentService.createTextOutput("Aviso: Esta función recibe datos automáticamente desde la app web, no se prueba con el botón Ejecutar.")
-      .setMimeType(ContentService.MimeType.TEXT);
-  }
-  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
-  var data = JSON.parse(e.postData.contents);
-  
-  // Si la hoja está vacía, crea la estructura con Fecha, BCV y Caja Inicial ($ y Bs)
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow(["FECHA", data.fecha, "BCV", data.bcv, "CAJA INICIAL $", Number(data.cajaInicialUsd || 0), "CAJA INICIAL BS", Number(data.cajaInicialBs || 0)]);
-    sheet.appendRow(["", "", "", "", "", "", "", ""]);
-    sheet.appendRow(["FACTURA", "EFECTIVO $", "ZELLE / BINANCE", "REF. ZELLE/BINANCE", "PUNTO", "PAGO MOVIL", "REF. PAGO MOVIL", "EFECTIVO BS"]);
-  } else {
-    // Actualiza cabecera en fila 1 (B1=Fecha, D1=BCV, F1=Caja Inicial $, H1=Caja Inicial Bs)
-    sheet.getRange("B1").setValue(data.fecha);
-    sheet.getRange("D1").setValue(data.bcv);
-    sheet.getRange("E1").setValue("CAJA INICIAL $");
-    sheet.getRange("F1").setValue(Number(data.cajaInicialUsd || 0));
-    sheet.getRange("G1").setValue("CAJA INICIAL BS");
-    sheet.getRange("H1").setValue(Number(data.cajaInicialBs || 0));
-  }
+  try {
+    var rawData = "";
+    if (e && e.postData && e.postData.contents) {
+      rawData = e.postData.contents;
+    } else if (e && e.parameter && e.parameter.payload) {
+      rawData = e.parameter.payload;
+    } else {
+      return ContentService.createTextOutput("Aviso: Sin datos recibidos.")
+        .setMimeType(ContentService.MimeType.TEXT);
+    }
 
-  // Inserta cada movimiento recibido en las columnas A hasta H
-  var registros = data.registros;
-  for (var i = 0; i < registros.length; i++) {
-    var r = registros[i];
-    sheet.appendRow([
-      r.factura,
-      Number(r.efectivoUsd),
-      Number(r.zelle),
-      r.refZelle || "",
-      Number(r.punto),
-      Number(r.pagoMovil),
-      r.refPagoMovil || "",
-      Number(r.efectivoBs)
-    ]);
-  }
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheets()[0]; // Siempre escribe en la primera pestaña
+    var data = JSON.parse(rawData);
+    
+    // Si la hoja está vacía, crea la estructura con Fecha, BCV y Caja Inicial ($ y Bs)
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow(["FECHA", data.fecha, "BCV", data.bcv, "CAJA INICIAL $", Number(data.cajaInicialUsd || 0), "CAJA INICIAL BS", Number(data.cajaInicialBs || 0)]);
+      sheet.appendRow(["", "", "", "", "", "", "", ""]);
+      sheet.appendRow(["FACTURA", "EFECTIVO $", "ZELLE / BINANCE", "REF. ZELLE/BINANCE", "PUNTO", "PAGO MOVIL", "REF. PAGO MOVIL", "EFECTIVO BS"]);
+    } else {
+      sheet.getRange("B1").setValue(data.fecha);
+      sheet.getRange("D1").setValue(data.bcv);
+      sheet.getRange("E1").setValue("CAJA INICIAL $");
+      sheet.getRange("F1").setValue(Number(data.cajaInicialUsd || 0));
+      sheet.getRange("G1").setValue("CAJA INICIAL BS");
+      sheet.getRange("H1").setValue(Number(data.cajaInicialBs || 0));
+    }
 
-  return ContentService.createTextOutput(JSON.stringify({ "status": "ok" }))
-    .setMimeType(ContentService.MimeType.JSON);
+    var registros = data.registros || [];
+    for (var i = 0; i < registros.length; i++) {
+      var r = registros[i];
+      sheet.appendRow([
+        r.factura,
+        Number(r.efectivoUsd || 0),
+        Number(r.zelle || 0),
+        r.refZelle || "",
+        Number(r.punto || 0),
+        Number(r.pagoMovil || 0),
+        r.refPagoMovil || "",
+        Number(r.efectivoBs || 0)
+      ]);
+    }
+
+    SpreadsheetApp.flush(); // Fuerza el guardado inmediato en la hoja
+    return ContentService.createTextOutput(JSON.stringify({ "status": "ok" }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ "status": "error", "message": err.toString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
 }</pre>
                     </div>
 
@@ -499,58 +513,71 @@ function doPost(e) {
 
         // Cargar datos guardados en localStorage al iniciar
         function loadState() {
-            try {
-                const saved = localStorage.getItem('caja_diaria_state_v1');
-                if (saved) {
+            const saved = localStorage.getItem('control_caja_state_v1');
+            if (saved) {
+                try {
                     const parsed = JSON.parse(saved);
                     appState = { ...appState, ...parsed };
+                } catch (e) {
+                    console.error("Error leyendo estado local:", e);
                 }
-            } catch (e) {
-                console.error("Error leyendo localStorage:", e);
             }
 
-            // Rellenar inputs de cabecera
+            // Sincronizar inputs con el estado
             document.getElementById('header-fecha').value = appState.fecha;
             document.getElementById('header-bcv').value = appState.bcv;
-            document.getElementById('header-caja-usd').value = appState.cajaInicialUsd !== undefined ? appState.cajaInicialUsd : '';
-            document.getElementById('header-caja-bs').value = appState.cajaInicialBs !== undefined ? appState.cajaInicialBs : '';
-            document.getElementById('sheets-webhook-url').value = appState.webhookUrl || '';
-            document.getElementById('auto-send-sheets').checked = !!appState.autoSend;
+            document.getElementById('header-caja-usd').value = appState.cajaInicialUsd;
+            document.getElementById('header-caja-bs').value = appState.cajaInicialBs;
+            document.getElementById('sheets-webhook-url').value = appState.webhookUrl;
+            document.getElementById('auto-send-sheets').checked = appState.autoSend;
 
             updateConnectionBadge();
             renderTable();
+            updateLivePreview();
         }
 
         // Guardar estado en localStorage
         function saveState() {
-            try {
-                localStorage.setItem('caja_diaria_state_v1', JSON.stringify(appState));
-            } catch (e) {
-                console.error("Error guardando localStorage:", e);
-            }
+            localStorage.setItem('control_caja_state_v1', JSON.stringify(appState));
         }
 
-        // Escuchar cambios en la cabecera (Fecha, BCV, Caja Inicial $ y Bs)
+        // Alternar signo positivo/negativo en inputs numéricos (ideal para móviles)
+        function toggleSign(inputId) {
+            const input = document.getElementById(inputId);
+            if (!input) return;
+            const currentVal = parseFloat(input.value);
+            if (!isNaN(currentVal) && currentVal !== 0) {
+                input.value = (-currentVal).toString();
+            } else if (input.value === '-') {
+                input.value = '';
+            } else {
+                input.value = '-';
+            }
+            input.focus();
+            updateLivePreview();
+        }
+
+        // Listeners para cabecera de jornada
         document.getElementById('header-fecha').addEventListener('change', (e) => {
             appState.fecha = e.target.value;
             saveState();
         });
 
         document.getElementById('header-bcv').addEventListener('input', (e) => {
-            appState.bcv = parseFloat(e.target.value) || '';
+            appState.bcv = e.target.value;
             saveState();
             updateLivePreview();
-            renderTable(); // Recalcular equivalentes en USD
+            renderTable();
         });
 
         document.getElementById('header-caja-usd').addEventListener('input', (e) => {
-            appState.cajaInicialUsd = e.target.value === '' ? '' : (parseFloat(e.target.value) || 0);
+            appState.cajaInicialUsd = e.target.value;
             saveState();
             renderTable();
         });
 
         document.getElementById('header-caja-bs').addEventListener('input', (e) => {
-            appState.cajaInicialBs = e.target.value === '' ? '' : (parseFloat(e.target.value) || 0);
+            appState.cajaInicialBs = e.target.value;
             saveState();
             renderTable();
         });
@@ -558,7 +585,7 @@ function doPost(e) {
         document.getElementById('auto-send-sheets').addEventListener('change', (e) => {
             if (e.target.checked && !appState.webhookUrl) {
                 e.target.checked = false;
-                showToast("Primero configura la URL de Google Sheets", "warning");
+                showToast("Primero conecta tu URL de Google Sheets", "warning");
                 openConfigModal();
                 return;
             }
@@ -566,42 +593,10 @@ function doPost(e) {
             saveState();
         });
 
-        // Cálculo en tiempo real de la factura que se está escribiendo
+        // Cálculo en tiempo real mientras se llenan los campos de la factura
         document.querySelectorAll('.calc-trigger').forEach(input => {
-            input.addEventListener('input', () => {
-                updateInputVisualSign(input);
-                updateLivePreview();
-            });
+            input.addEventListener('input', updateLivePreview);
         });
-
-        // Alternar signo (+/-) fácilmente desde móvil o escritorio
-        function toggleSign(inputId) {
-            const input = document.getElementById(inputId);
-            if (!input) return;
-            const currentVal = parseFloat(input.value);
-            if (!isNaN(currentVal) && currentVal !== 0) {
-                input.value = (currentVal * -1).toString();
-            } else if (input.value === '-') {
-                input.value = '';
-            } else {
-                input.value = '-';
-            }
-            updateInputVisualSign(input);
-            updateLivePreview();
-            input.focus();
-        }
-
-        // Resaltar en rojo el texto del input si el valor es negativo
-        function updateInputVisualSign(input) {
-            const val = parseFloat(input.value);
-            if ((!isNaN(val) && val < 0) || input.value.startsWith('-')) {
-                input.classList.remove('text-slate-900');
-                input.classList.add('text-red-600');
-            } else {
-                input.classList.remove('text-red-600');
-                input.classList.add('text-slate-900');
-            }
-        }
 
         function updateLivePreview() {
             const bcv = parseFloat(document.getElementById('header-bcv').value) || 0;
@@ -611,20 +606,33 @@ function doPost(e) {
             const pagoMovil = parseFloat(document.getElementById('input-pagomovil').value) || 0;
             const efBs = parseFloat(document.getElementById('input-efectivo-bs').value) || 0;
 
-            const totalDivisas = efUsd + zelle;
-            const totalBolivares = punto + pagoMovil + efBs;
+            // Resaltar en rojo los campos con saldo negativo
+            ['input-efectivo-usd', 'input-zelle', 'input-punto', 'input-pagomovil', 'input-efectivo-bs'].forEach(id => {
+                const el = document.getElementById(id);
+                const v = parseFloat(el.value);
+                if (!isNaN(v) && v < 0) {
+                    el.classList.add('text-rose-600');
+                    el.classList.remove('text-slate-900');
+                } else {
+                    el.classList.remove('text-rose-600');
+                    el.classList.add('text-slate-900');
+                }
+            });
 
-            const totalEnUsd = bcv > 0 ? totalDivisas + (totalBolivares / bcv) : totalDivisas;
-            const totalEnBs = bcv > 0 ? (totalDivisas * bcv) + totalBolivares : totalBolivares;
+            const totalBsDirecto = punto + pagoMovil + efBs;
+            const totalUsdDirecto = efUsd + zelle;
 
-            const elUsd = document.getElementById('preview-total-usd');
-            const elBs = document.getElementById('preview-total-bs');
+            const totalEquivUsd = bcv > 0 ? totalUsdDirecto + (totalBsDirecto / bcv) : totalUsdDirecto;
+            const totalEquivBs = bcv > 0 ? totalBsDirecto + (totalUsdDirecto * bcv) : totalBsDirecto;
 
-            elUsd.textContent = formatCurrency(totalEnUsd, '$');
-            elUsd.className = `text-lg font-extrabold ${totalEnUsd < 0 ? 'text-red-600' : 'text-emerald-600'}`;
+            const prevUsdEl = document.getElementById('preview-total-usd');
+            const prevBsEl = document.getElementById('preview-total-bs');
 
-            elBs.textContent = formatCurrency(totalEnBs, 'Bs.');
-            elBs.className = `text-lg font-extrabold ${totalEnBs < 0 ? 'text-red-600' : 'text-slate-700'}`;
+            prevUsdEl.textContent = formatCurrency(totalEquivUsd, '$');
+            prevUsdEl.className = `text-lg font-extrabold ${totalEquivUsd < 0 ? 'text-rose-600' : 'text-emerald-600'}`;
+
+            prevBsEl.textContent = formatCurrency(totalEquivBs, 'Bs.');
+            prevBsEl.className = `text-lg font-extrabold ${totalEquivBs < 0 ? 'text-rose-600' : 'text-slate-700'}`;
         }
 
         // Registrar nuevo movimiento
@@ -641,12 +649,12 @@ function doPost(e) {
             const efectivoBs = parseFloat(document.getElementById('input-efectivo-bs').value) || 0;
 
             if (!factura) {
-                showToast("Ingresa el número de factura o concepto", "error");
+                showToast("Ingresa el número de factura o concepto", "warning");
                 return;
             }
 
             if (efectivoUsd === 0 && zelle === 0 && punto === 0 && pagoMovil === 0 && efectivoBs === 0) {
-                showToast("Ingresa al menos un monto distinto de 0 (positivo o negativo)", "warning");
+                showToast("Ingresa al menos un monto distinto de cero", "warning");
                 return;
             }
 
@@ -667,27 +675,28 @@ function doPost(e) {
             saveState();
             renderTable();
             clearForm();
-            showToast(`Movimiento "${factura}" agregado`, "success");
 
-            // Si está activo el envío automático a Google Sheets
             if (appState.autoSend && appState.webhookUrl) {
                 await sendRecordsToSheets([newRecord]);
+            } else {
+                showToast(`Registro #${factura} agregado`, "success");
             }
         });
 
         function clearForm() {
             document.getElementById('entry-form').reset();
-            document.querySelectorAll('.calc-trigger').forEach(input => updateInputVisualSign(input));
             updateLivePreview();
             document.getElementById('input-factura').focus();
         }
 
-        // Renderizar tabla y actualizar KPIs
+        // Renderizar tabla y actualizar KPIs y Arqueo de Caja
         function renderTable() {
             const tbody = document.getElementById('records-tbody');
             const tfoot = document.getElementById('records-tfoot');
             const emptyState = document.getElementById('empty-state');
             const bcv = parseFloat(appState.bcv) || 0;
+            const initUsd = parseFloat(appState.cajaInicialUsd) || 0;
+            const initBs = parseFloat(appState.cajaInicialBs) || 0;
 
             document.getElementById('records-count').textContent = appState.records.length;
 
@@ -701,55 +710,51 @@ function doPost(e) {
                 emptyState.classList.add('hidden');
                 tfoot.classList.remove('hidden');
 
-                tbody.innerHTML = appState.records.map((r) => {
-                    const rowUsd = r.efectivoUsd + r.zelle;
-                    const rowBs = r.punto + r.pagoMovil + r.efectivoBs;
-                    const rowEquivUsd = bcv > 0 ? rowUsd + (rowBs / bcv) : rowUsd;
-
+                tbody.innerHTML = appState.records.map(r => {
                     sumEfUsd += r.efectivoUsd;
                     sumZelle += r.zelle;
                     sumPunto += r.punto;
                     sumPagoMovil += r.pagoMovil;
                     sumEfBs += r.efectivoBs;
-                    sumTotalUsd += rowEquivUsd;
 
-                    const syncBadge = r.synced 
-                        ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700"><i data-lucide="check" class="w-3 h-3"></i> Enviado</span>`
-                        : `<button onclick="syncSingleRecord('${r.id}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-700 hover:bg-amber-200 transition" title="Enviar solo esta fila a Sheets"><i data-lucide="upload-cloud" class="w-3 h-3"></i> Pendiente</button>`;
+                    const bsRow = r.punto + r.pagoMovil + r.efectivoBs;
+                    const usdRow = r.efectivoUsd + r.zelle + (bcv > 0 ? bsRow / bcv : 0);
+                    sumTotalUsd += usdRow;
 
-                    const zelleRefBadge = r.refZelle 
-                        ? `<span class="mt-1 inline-block text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/80 px-1.5 py-0.5 rounded">Ref: ${escapeHtml(r.refZelle)}</span>` 
-                        : '';
-
-                    const pagoMovilRefBadge = r.refPagoMovil 
-                        ? `<span class="mt-1 inline-block text-[10px] font-semibold bg-purple-50 text-purple-700 border border-purple-200/80 px-1.5 py-0.5 rounded">Ref: ${escapeHtml(r.refPagoMovil)}</span>` 
-                        : '';
-
-                    const getCellClass = (val, posClass) => {
-                        if (val < 0) return 'text-red-600 font-bold';
-                        if (val > 0) return posClass;
-                        return 'text-slate-300';
-                    };
+                    const valClass = (val, posColor) => val < 0 ? 'text-rose-600 font-bold' : (val > 0 ? `${posColor} font-medium` : 'text-slate-300');
 
                     return `
-                        <tr class="hover:bg-slate-50/80 transition">
-                            <td class="py-3 px-4 font-bold text-slate-900">${escapeHtml(r.factura)}</td>
-                            <td class="py-3 px-4 text-right font-medium ${getCellClass(r.efectivoUsd, 'text-emerald-700')}">${r.efectivoUsd !== 0 ? formatCurrency(r.efectivoUsd, '$') : '-'}</td>
-                            <td class="py-3 px-4 text-right font-medium ${getCellClass(r.zelle, 'text-indigo-700')}">
+                        <tr class="hover:bg-slate-50/80 transition ${usdRow < 0 ? 'bg-rose-50/30' : ''}">
+                            <td class="py-3 px-4 font-bold text-slate-800 whitespace-nowrap">${escapeHtml(r.factura)}</td>
+                            <td class="py-3 px-4 text-right whitespace-nowrap ${valClass(r.efectivoUsd, 'text-emerald-700')}">
+                                ${r.efectivoUsd !== 0 ? formatCurrency(r.efectivoUsd, '$') : '-'}
+                            </td>
+                            <td class="py-3 px-4 text-right whitespace-nowrap ${valClass(r.zelle, 'text-indigo-700')}">
                                 <div>${r.zelle !== 0 ? formatCurrency(r.zelle, '$') : '-'}</div>
-                                ${zelleRefBadge}
+                                ${r.refZelle ? `<span class="inline-block mt-0.5 text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 px-1.5 py-0.5 rounded">Ref: ${escapeHtml(r.refZelle)}</span>` : ''}
                             </td>
-                            <td class="py-3 px-4 text-right font-medium ${getCellClass(r.punto, 'text-blue-700')}">${r.punto !== 0 ? formatCurrency(r.punto, 'Bs.') : '-'}</td>
-                            <td class="py-3 px-4 text-right font-medium ${getCellClass(r.pagoMovil, 'text-purple-700')}">
+                            <td class="py-3 px-4 text-right whitespace-nowrap ${valClass(r.punto, 'text-blue-700')}">
+                                ${r.punto !== 0 ? formatCurrency(r.punto, 'Bs.') : '-'}
+                            </td>
+                            <td class="py-3 px-4 text-right whitespace-nowrap ${valClass(r.pagoMovil, 'text-purple-700')}">
                                 <div>${r.pagoMovil !== 0 ? formatCurrency(r.pagoMovil, 'Bs.') : '-'}</div>
-                                ${pagoMovilRefBadge}
+                                ${r.refPagoMovil ? `<span class="inline-block mt-0.5 text-[10px] font-semibold bg-purple-50 text-purple-700 border border-purple-200 px-1.5 py-0.5 rounded">Ref: ${escapeHtml(r.refPagoMovil)}</span>` : ''}
                             </td>
-                            <td class="py-3 px-4 text-right font-medium ${getCellClass(r.efectivoBs, 'text-amber-700')}">${r.efectivoBs !== 0 ? formatCurrency(r.efectivoBs, 'Bs.') : '-'}</td>
-                            <td class="py-3 px-4 text-right font-bold ${rowEquivUsd < 0 ? 'text-red-600' : 'text-slate-900'} bg-slate-100/60">${formatCurrency(rowEquivUsd, '$')}</td>
-                            <td class="py-3 px-4 text-center">${syncBadge}</td>
-                            <td class="py-3 px-4 text-center">
-                                <button onclick="deleteRecord('${r.id}')" class="text-slate-400 hover:text-rose-600 p-1 rounded-lg hover:bg-rose-50 transition" title="Eliminar fila">
-                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            <td class="py-3 px-4 text-right whitespace-nowrap ${valClass(r.efectivoBs, 'text-amber-700')}">
+                                ${r.efectivoBs !== 0 ? formatCurrency(r.efectivoBs, 'Bs.') : '-'}
+                            </td>
+                            <td class="py-3 px-4 text-right font-extrabold whitespace-nowrap bg-slate-100/60 ${usdRow < 0 ? 'text-rose-600' : 'text-slate-900'}">
+                                ${formatCurrency(usdRow, '$')}
+                            </td>
+                            <td class="py-3 px-4 text-center whitespace-nowrap">
+                                ${r.synced 
+                                    ? '<span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">Enviado</span>'
+                                    : '<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">Pendiente</span>'
+                                }
+                            </td>
+                            <td class="py-3 px-4 text-center whitespace-nowrap">
+                                <button onclick="deleteRecord('${r.id}')" class="text-slate-400 hover:text-rose-600 p-1 rounded-lg transition" title="Eliminar registro">
+                                    <i data-lucide="trash" class="w-4 h-4"></i>
                                 </button>
                             </td>
                         </tr>
@@ -757,57 +762,60 @@ function doPost(e) {
                 }).join('');
             }
 
-            // Actualizar pie de tabla con soporte para totales negativos en rojo
-            updateSummaryElement('foot-efectivo-usd', sumEfUsd, '$', 'text-emerald-700');
-            updateSummaryElement('foot-zelle', sumZelle, '$', 'text-indigo-700');
-            updateSummaryElement('foot-punto', sumPunto, 'Bs.', 'text-blue-700');
-            updateSummaryElement('foot-pagomovil', sumPagoMovil, 'Bs.', 'text-purple-700');
-            updateSummaryElement('foot-efectivo-bs', sumEfBs, 'Bs.', 'text-amber-700');
-            updateSummaryElement('foot-total-usd', sumTotalUsd, '$', 'text-slate-900');
+            // Cálculos de Arqueo Final en Caja (Fondo Inicial + Movimientos Netos)
+            const finalCajaUsd = initUsd + sumEfUsd;
+            const finalCajaBs = initBs + sumEfBs;
+            const granTotalBs = bcv > 0 ? sumTotalUsd * bcv : (sumPunto + sumPagoMovil + sumEfBs);
 
-            // Calcular saldo final en caja físico (Fondo Inicial + Movimientos del día)
-            const inicialUsd = parseFloat(appState.cajaInicialUsd) || 0;
-            const inicialBs = parseFloat(appState.cajaInicialBs) || 0;
-            const cajaFinalUsd = inicialUsd + sumEfUsd;
-            const cajaFinalBs = inicialBs + sumEfBs;
+            // Actualizar tarjetas KPI superiores
+            const kpiEfUsd = document.getElementById('kpi-efectivo-usd');
+            kpiEfUsd.textContent = formatCurrency(sumEfUsd, '$');
+            kpiEfUsd.className = `text-lg font-extrabold mt-1 block ${sumEfUsd < 0 ? 'text-rose-600' : 'text-emerald-600'}`;
 
-            updateSummaryElement('foot-caja-final-usd', cajaFinalUsd, '$', 'text-emerald-900');
-            updateSummaryElement('foot-caja-final-bs', cajaFinalBs, 'Bs.', 'text-amber-900');
+            const kpiCajaUsd = document.getElementById('kpi-caja-final-usd');
+            kpiCajaUsd.textContent = formatCurrency(finalCajaUsd, '$');
+            kpiCajaUsd.className = `font-extrabold ${finalCajaUsd < 0 ? 'text-rose-600' : 'text-emerald-800'}`;
 
-            // Actualizar tarjetas superiores KPI
-            const totalBsGeneral = bcv > 0 ? sumTotalUsd * bcv : (sumPunto + sumPagoMovil + sumEfBs);
-            updateSummaryElement('kpi-efectivo-usd', sumEfUsd, '$', 'text-emerald-600');
-            updateSummaryElement('kpi-caja-final-usd', cajaFinalUsd, '$', 'text-emerald-800');
-            updateSummaryElement('kpi-zelle', sumZelle, '$', 'text-indigo-600');
-            updateSummaryElement('kpi-punto', sumPunto, 'Bs.', 'text-blue-600');
-            updateSummaryElement('kpi-pagomovil', sumPagoMovil, 'Bs.', 'text-purple-600');
-            updateSummaryElement('kpi-efectivo-bs', sumEfBs, 'Bs.', 'text-amber-600');
-            updateSummaryElement('kpi-caja-final-bs', cajaFinalBs, 'Bs.', 'text-amber-800');
-            updateSummaryElement('kpi-gran-total-usd', sumTotalUsd, '$', 'text-emerald-400');
-            updateSummaryElement('kpi-gran-total-bs', totalBsGeneral, 'Bs.', 'text-slate-300');
+            const kpiZelle = document.getElementById('kpi-zelle');
+            kpiZelle.textContent = formatCurrency(sumZelle, '$');
+            kpiZelle.className = `text-lg font-extrabold mt-1 block ${sumZelle < 0 ? 'text-rose-600' : 'text-indigo-600'}`;
+
+            const kpiPunto = document.getElementById('kpi-punto');
+            kpiPunto.textContent = formatCurrency(sumPunto, 'Bs.');
+            kpiPunto.className = `text-lg font-extrabold mt-1 block ${sumPunto < 0 ? 'text-rose-600' : 'text-blue-600'}`;
+
+            const kpiPago = document.getElementById('kpi-pagomovil');
+            kpiPago.textContent = formatCurrency(sumPagoMovil, 'Bs.');
+            kpiPago.className = `text-lg font-extrabold mt-1 block ${sumPagoMovil < 0 ? 'text-rose-600' : 'text-purple-600'}`;
+
+            const kpiEfBs = document.getElementById('kpi-efectivo-bs');
+            kpiEfBs.textContent = formatCurrency(sumEfBs, 'Bs.');
+            kpiEfBs.className = `text-lg font-extrabold mt-1 block ${sumEfBs < 0 ? 'text-rose-600' : 'text-amber-600'}`;
+
+            const kpiCajaBs = document.getElementById('kpi-caja-final-bs');
+            kpiCajaBs.textContent = formatCurrency(finalCajaBs, 'Bs.');
+            kpiCajaBs.className = `font-extrabold ${finalCajaBs < 0 ? 'text-rose-600' : 'text-amber-800'}`;
+
+            const kpiTotalUsd = document.getElementById('kpi-gran-total-usd');
+            kpiTotalUsd.textContent = formatCurrency(sumTotalUsd, '$');
+            kpiTotalUsd.className = `text-lg font-extrabold mt-1 block ${sumTotalUsd < 0 ? 'text-rose-400' : 'text-emerald-400'}`;
+            document.getElementById('kpi-gran-total-bs').textContent = formatCurrency(granTotalBs, 'Bs.');
+
+            // Actualizar pie de tabla
+            document.getElementById('foot-efectivo-usd').textContent = formatCurrency(sumEfUsd, '$');
+            document.getElementById('foot-zelle').textContent = formatCurrency(sumZelle, '$');
+            document.getElementById('foot-punto').textContent = formatCurrency(sumPunto, 'Bs.');
+            document.getElementById('foot-pagomovil').textContent = formatCurrency(sumPagoMovil, 'Bs.');
+            document.getElementById('foot-efectivo-bs').textContent = formatCurrency(sumEfBs, 'Bs.');
+            document.getElementById('foot-total-usd').textContent = formatCurrency(sumTotalUsd, '$');
+
+            document.getElementById('foot-caja-final-usd').textContent = formatCurrency(finalCajaUsd, '$');
+            document.getElementById('foot-caja-final-bs').textContent = formatCurrency(finalCajaBs, 'Bs.');
 
             lucide.createIcons();
         }
 
-        function updateSummaryElement(id, val, symbol, defaultColorClass) {
-            const el = document.getElementById(id);
-            if (!el) return;
-            el.textContent = formatCurrency(val, symbol);
-            if (val < 0) {
-                el.classList.remove(defaultColorClass);
-                el.classList.add('text-red-500');
-            } else {
-                el.classList.remove('text-red-500');
-                el.classList.add(defaultColorClass);
-            }
-        }
-
-        async function syncSingleRecord(id) {
-            const record = appState.records.find(r => r.id === id);
-            if (!record) return;
-            await sendRecordsToSheets([record]);
-        }
-
+        // Sincronizar todos los registros pendientes hacia Google Sheets
         async function syncAllToGoogleSheets() {
             if (!appState.webhookUrl) {
                 showToast("Configura primero la URL de Google Sheets", "warning");
@@ -824,9 +832,8 @@ function doPost(e) {
             await sendRecordsToSheets(pending);
         }
 
+        // Enviar lote de registros mediante POST (URLSearchParams para evitar bloqueos CORS)
         async function sendRecordsToSheets(recordsToSend) {
-            if (!appState.webhookUrl) return;
-
             const btn = document.getElementById('btn-sync-all');
             const originalHtml = btn.innerHTML;
             btn.disabled = true;
@@ -838,27 +845,18 @@ function doPost(e) {
                 bcv: appState.bcv || 0,
                 cajaInicialUsd: parseFloat(appState.cajaInicialUsd) || 0,
                 cajaInicialBs: parseFloat(appState.cajaInicialBs) || 0,
-                registros: recordsToSend.map(r => ({
-                    factura: r.factura,
-                    efectivoUsd: r.efectivoUsd,
-                    zelle: r.zelle,
-                    refZelle: r.refZelle || '',
-                    punto: r.punto,
-                    pagoMovil: r.pagoMovil,
-                    refPagoMovil: r.refPagoMovil || '',
-                    efectivoBs: r.efectivoBs
-                }))
+                registros: recordsToSend
             };
 
             try {
-                // Google Apps Script Web App requiere mode: 'no-cors' o text/plain para evitar bloqueo CORS en navegadores
+                // Envío usando FormData/URLSearchParams para evitar bloqueos silenciosos de preflight en navegadores móviles
+                const formBody = new URLSearchParams();
+                formBody.append('payload', JSON.stringify(payload));
+
                 await fetch(appState.webhookUrl, {
                     method: 'POST',
                     mode: 'no-cors',
-                    headers: {
-                        'Content-Type': 'text/plain;charset=utf-8'
-                    },
-                    body: JSON.stringify(payload)
+                    body: formBody
                 });
 
                 // Marcar registros como enviados
@@ -876,6 +874,55 @@ function doPost(e) {
                 btn.disabled = false;
                 btn.innerHTML = originalHtml;
                 lucide.createIcons();
+            }
+        }
+
+        // Probar conexión enviando una fila de verificación
+        async function testGoogleSheetsConnection() {
+            const urlInput = document.getElementById('sheets-webhook-url').value.trim();
+            if (!urlInput || !urlInput.startsWith('https://script.google.com/')) {
+                showToast("Pega primero una URL válida de script.google.com", "warning");
+                return;
+            }
+            appState.webhookUrl = urlInput;
+            saveState();
+            updateConnectionBadge();
+
+            const btn = document.getElementById('btn-test-sheets');
+            btn.disabled = true;
+            btn.textContent = "Probando...";
+
+            const testPayload = {
+                fecha: appState.fecha,
+                bcv: appState.bcv || 0,
+                cajaInicialUsd: parseFloat(appState.cajaInicialUsd) || 0,
+                cajaInicialBs: parseFloat(appState.cajaInicialBs) || 0,
+                registros: [{
+                    factura: "PRUEBA-CONEXION",
+                    efectivoUsd: 0,
+                    zelle: 0,
+                    refZelle: "OK",
+                    punto: 0,
+                    pagoMovil: 0,
+                    refPagoMovil: "OK",
+                    efectivoBs: 0
+                }]
+            };
+
+            try {
+                const formBody = new URLSearchParams();
+                formBody.append('payload', JSON.stringify(testPayload));
+                await fetch(urlInput, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    body: formBody
+                });
+                showToast("Prueba enviada. Revisa si apareció 'PRUEBA-CONEXION' en tu Google Sheets", "success");
+            } catch (e) {
+                showToast("Error de conexión al enviar prueba", "error");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Probar Envío";
             }
         }
 
