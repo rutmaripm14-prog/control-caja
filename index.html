@@ -547,6 +547,30 @@
             </section>
         </div>
 
+        <!-- MODAL DE CIERRE DE CAJA DIARIO IMPRIMIBLE -->
+        <div id="daily-close-modal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+            <div class="bg-white rounded-2xl max-w-4xl w-full shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
+                <div class="px-5 py-4 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <span class="text-[10px] font-extrabold uppercase tracking-widest text-emerald-400">Comprobante de Jornada</span>
+                        <h3 class="text-base sm:text-lg font-extrabold">Cierre de Caja Diario</h3>
+                        <p id="modal-close-report-meta" class="text-xs text-slate-300">Fecha: -- | Tasa BCV: --</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="printDailyCloseReport()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition">
+                            <i data-lucide="printer" class="w-4 h-4"></i>
+                            <span>Imprimir Cierre</span>
+                        </button>
+                        <button type="button" onclick="closeDailyCloseModal()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                            <span>Cerrar</span>
+                        </button>
+                    </div>
+                </div>
+                <div id="daily-close-modal-body" class="p-5 overflow-y-auto space-y-5 text-xs sm:text-sm"></div>
+            </div>
+        </div>
+
         <!-- ESPACIO DE TRABAJO 2: REPORTE Z Y CONCILIACIÓN BANCAMIGA -->
         <div id="workspace-conciliacion" class="hidden space-y-6">
             <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-5">
@@ -1834,6 +1858,7 @@ function jsonOut(obj) {
             };
 
             setText('close-report-meta', `Fecha: ${formatDateShort(fecha)} | Tasa BCV: ${bcv > 0 ? formatBs(bcv) : 'No definida'}`);
+            setText('modal-close-report-meta', `Fecha: ${formatDateShort(fecha)} | Tasa BCV: ${bcv > 0 ? formatBs(bcv) : 'No definida'}`);
             setText('close-init-usd', formatUsd(cajaInicialUsd));
             setText('close-init-bs', formatBs(cajaInicialBs));
             setText('close-in-usd', formatUsd(sumEfUsd));
@@ -1927,6 +1952,98 @@ function jsonOut(obj) {
                     puntoListEl.innerHTML = lotsBanner + rowsHtml;
                 }
             }
+
+            const modalBody = document.getElementById('daily-close-modal-body');
+            const printInner = section.querySelector('.p-5');
+            if (modalBody && printInner) {
+                modalBody.innerHTML = printInner.innerHTML;
+            }
+        }
+
+        function openDailyCloseReport(triggerPrint = false) {
+            renderDailyCloseReport();
+            const section = document.getElementById('daily-close-print-section');
+            if (section) {
+                section.classList.remove('hidden');
+            }
+            const modal = document.getElementById('daily-close-modal');
+            if (modal) {
+                modal.classList.remove('hidden');
+            }
+            if (window.lucide) lucide.createIcons();
+            if (triggerPrint) {
+                setTimeout(() => printDailyCloseReport(), 180);
+            }
+        }
+
+        function closeDailyCloseModal() {
+            const modal = document.getElementById('daily-close-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function printDailyCloseReport() {
+            renderDailyCloseReport();
+            const section = document.getElementById('daily-close-print-section');
+            if (section) {
+                section.classList.remove('hidden');
+            }
+
+            let printed = false;
+            try {
+                if (typeof window.print === 'function') {
+                    window.print();
+                    printed = true;
+                }
+            } catch (err) {
+                printed = false;
+            }
+
+            // En muchos iframes/previews window.print() no abre el diálogo del sistema, así que abrimos ventana imprimible
+            const printableHtml = section ? section.innerHTML : '';
+            if (printableHtml) {
+                openPrintableWindow(printableHtml, printed);
+            }
+        }
+
+        function openPrintableWindow(innerHtml, alreadyCalledPrint = false) {
+            const win = window.open('', '_blank', 'width=920,height=720');
+            if (!win) {
+                if (!alreadyCalledPrint) {
+                    showToast('Ventana emergente bloqueada; usa Ctrl+P / Cmd+P para imprimir', 'info');
+                }
+                return;
+            }
+            win.document.write(`
+                <!DOCTYPE html>
+                <html lang="es">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>Cierre de Caja Diario</title>
+                    <style>
+                        body { font-family: Inter, Arial, sans-serif; color: #0f172a; padding: 24px; background: #fff; font-size: 13px; }
+                        .no-print { display: none !important; }
+                        .grid { display: grid; gap: 12px; }
+                        .grid-cols-1, .grid-cols-2, .grid-cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+                        .p-3\\.5, .p-4, .p-5 { padding: 14px; border: 1px solid #cbd5e1; border-radius: 10px; margin-bottom: 10px; }
+                        .flex { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+                        .font-extrabold, .font-bold { font-weight: 700; }
+                        .border-b { border-bottom: 1px solid #e2e8f0; }
+                    </style>
+                </head>
+                <body>${innerHtml}</body>
+                </html>
+            `);
+            win.document.close();
+            win.focus();
+            setTimeout(() => {
+                try { win.print(); } catch (e) {}
+            }, 250);
+        }
+
+        function closeDailyCloseReport() {
+            const section = document.getElementById('daily-close-print-section');
+            if (section) section.classList.add('hidden');
+            closeDailyCloseModal();
         }
 
         function openDailyCloseReport(triggerPrint = false) {
